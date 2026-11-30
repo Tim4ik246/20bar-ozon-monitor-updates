@@ -29,16 +29,28 @@ jobs:
           repo = "Tim4ik246/20bar-ozon-monitor-updates"
           source_url = f"https://raw.githubusercontent.com/{repo}/main/20BAR_Ozon_Monitor_Update.zip"
           source_zip = Path("source_update.zip")
-          request = urllib.request.Request(source_url, headers={"User-Agent": "20BAR-Release-Builder/1.0"})
+          request = urllib.request.Request(
+              source_url,
+              headers={"User-Agent": "20BAR-Release-Builder/1.0"},
+          )
           with urllib.request.urlopen(request, timeout=60) as response:
               source_zip.write_bytes(response.read())
 
-          required = {"app.py", "update_utils.py", "requirements.txt", "Run_20BAR.bat", "Update_20BAR.ps1"}
+          required = {
+              "app.py",
+              "update_utils.py",
+              "requirements.txt",
+              "Run_20BAR.bat",
+              "Update_20BAR.ps1",
+          }
           with zipfile.ZipFile(source_zip, "r") as src:
               names = set(src.namelist())
               if names != required:
                   raise SystemExit(f"Unexpected source ZIP contents: {sorted(names)}")
-              members = {info.filename: (info, src.read(info.filename)) for info in src.infolist()}
+              members = {
+                  info.filename: (info, src.read(info.filename))
+                  for info in src.infolist()
+              }
               bad = src.testzip()
               if bad:
                   raise SystemExit(f"Source ZIP CRC failure: {bad}")
@@ -50,111 +62,136 @@ jobs:
           app = app.replace(old_version, 'APP_VERSION = "1.4.1"', 1)
 
           old_download = '                        archive = download_update_archive(manifest, APP_CONFIG_DIR / "updates")'
-          new_download = (
-              '                        update_staging_dir = Path(os.getenv("TEMP", str(Path.home() / "AppData" / "Local" / "Temp"))) / "20BAR-Update-Staging"\n'
-              '                        archive = download_update_archive(manifest, update_staging_dir)'
-          )
+          new_download = "\n".join([
+              '                        update_staging_dir = Path(os.getenv("TEMP", str(Path.home() / "AppData" / "Local" / "Temp"))) / "20BAR-Update-Staging"',
+              '                        update_staging_dir.mkdir(parents=True, exist_ok=True)',
+              '                        archive = download_update_archive(manifest, update_staging_dir)',
+          ])
           if app.count(old_download) != 1:
               raise SystemExit("Could not identify the exact update download destination in app.py.")
           app = app.replace(old_download, new_download, 1)
           members["app.py"] = (members["app.py"][0], app.encode("utf-8"))
 
-          ps = members["Update_20BAR.ps1"][1].decode("utf-8")
-          old_vars = "$stage = $null\n$backup = $null"
-          new_vars = (
-              "$stage = $null\n"
-              "$backup = $null\n"
-              "$stagedArchive = $null\n"
-              "$originalArchivePath = $ArchivePath\n"
-              "$shutdownRequested = $false"
+          ps_bytes = members["Update_20BAR.ps1"][1]
+          ps = ps_bytes.decode("utf-8")
+          ps_newline = "\r\n" if "\r\n" in ps else "\n"
+          ps = ps.replace("\r\n", "\n")
+
+          def ps_block(*lines):
+              return "\n".join(lines)
+
+          old_vars = ps_block(
+              "$stage = $null",
+              "$backup = $null",
+          )
+          new_vars = ps_block(
+              "$stage = $null",
+              "$backup = $null",
+              "$stagedArchive = $null",
+              "$originalArchivePath = $ArchivePath",
+              "$shutdownRequested = $false",
           )
           if ps.count(old_vars) != 1:
               raise SystemExit("Could not identify updater staging variable block.")
           ps = ps.replace(old_vars, new_vars, 1)
 
-          old_start = """    if ($ReadyFile) {
-          Set-Content -LiteralPath $ReadyFile -Value 'ready' -Encoding ASCII
-          Log "Updater readiness marker written: $ReadyFile"
-      }
-      $stage = Join-Path $env:TEMP ("20BAR_Update_" + [guid]::NewGuid().ToString('N'))
-      $backup = Join-Path $env:TEMP ("20BAR_Backup_" + [guid]::NewGuid().ToString('N'))"""
-          new_start = """    # Copy the verified download to a unique TEMP file BEFORE the dashboard is stopped.
-      # The updater only signals readiness after this independent copy is verified.
-      if (-not (Test-Path -LiteralPath $originalArchivePath -PathType Leaf)) {
-          throw "Downloaded update ZIP was not found before shutdown: $originalArchivePath"
-      }
-      $archiveStageDir = Join-Path $env:TEMP '20BAR-Update-Staging'
-      New-Item -ItemType Directory -Force -Path $archiveStageDir | Out-Null
-      $stagedArchive = Join-Path $archiveStageDir ("20BAR_Updater_" + [guid]::NewGuid().ToString('N') + ".zip")
-      Copy-Item -LiteralPath $originalArchivePath -Destination $stagedArchive -Force
-      $sourceHash = (Get-FileHash -LiteralPath $originalArchivePath -Algorithm SHA256).Hash
-      $stagedHash = (Get-FileHash -LiteralPath $stagedArchive -Algorithm SHA256).Hash
-      if ([string]::IsNullOrWhiteSpace($sourceHash) -or $sourceHash -ne $stagedHash) {
-          throw 'TEMP staging copy failed SHA-256 verification. The dashboard will remain open.'
-      }
-      $ArchivePath = $stagedArchive
-      Log "Update ZIP copied and SHA-256 verified in TEMP staging: $stagedArchive"
-
-      if ($ReadyFile) {
-          Set-Content -LiteralPath $ReadyFile -Value 'ready' -Encoding ASCII
-          Log "Updater readiness marker written after staging verification: $ReadyFile"
-          $shutdownRequested = $true
-      }
-      $stage = Join-Path $env:TEMP ("20BAR_Update_" + [guid]::NewGuid().ToString('N'))
-      $backup = Join-Path $env:TEMP ("20BAR_Backup_" + [guid]::NewGuid().ToString('N'))"""
+          old_start = ps_block(
+              "    if ($ReadyFile) {",
+              "          Set-Content -LiteralPath $ReadyFile -Value 'ready' -Encoding ASCII",
+              '          Log "Updater readiness marker written: $ReadyFile"',
+              "      }",
+              '      $stage = Join-Path $env:TEMP ("20BAR_Update_" + [guid]::NewGuid().ToString(\'N\'))',
+              '      $backup = Join-Path $env:TEMP ("20BAR_Backup_" + [guid]::NewGuid().ToString(\'N\'))',
+          )
+          new_start = ps_block(
+              "    # Copy the verified download to a unique TEMP file BEFORE the dashboard is stopped.",
+              "      # The updater only signals readiness after this independent copy is verified.",
+              "      if (-not (Test-Path -LiteralPath $originalArchivePath -PathType Leaf)) {",
+              '          throw "Downloaded update ZIP was not found before shutdown: $originalArchivePath"',
+              "      }",
+              "      $archiveStageDir = Join-Path $env:TEMP '20BAR-Update-Staging'",
+              "      New-Item -ItemType Directory -Force -Path $archiveStageDir | Out-Null",
+              '      $stagedArchive = Join-Path $archiveStageDir ("20BAR_Updater_" + [guid]::NewGuid().ToString(\'N\') + ".zip")',
+              "      Copy-Item -LiteralPath $originalArchivePath -Destination $stagedArchive -Force",
+              "      $sourceHash = (Get-FileHash -LiteralPath $originalArchivePath -Algorithm SHA256).Hash",
+              "      $stagedHash = (Get-FileHash -LiteralPath $stagedArchive -Algorithm SHA256).Hash",
+              "      if ([string]::IsNullOrWhiteSpace($sourceHash) -or $sourceHash -ne $stagedHash) {",
+              "          throw 'TEMP staging copy failed SHA-256 verification. The dashboard will remain open.'",
+              "      }",
+              "      $ArchivePath = $stagedArchive",
+              '      Log "Update ZIP copied and SHA-256 verified in TEMP staging: $stagedArchive"',
+              "",
+              "      if ($ReadyFile) {",
+              "          Set-Content -LiteralPath $ReadyFile -Value 'ready' -Encoding ASCII",
+              '          Log "Updater readiness marker written after staging verification: $ReadyFile"',
+              "          $shutdownRequested = $true",
+              "      }",
+              '      $stage = Join-Path $env:TEMP ("20BAR_Update_" + [guid]::NewGuid().ToString(\'N\'))',
+              '      $backup = Join-Path $env:TEMP ("20BAR_Backup_" + [guid]::NewGuid().ToString(\'N\'))',
+          )
           if ps.count(old_start) != 1:
               raise SystemExit("Could not identify updater readiness block.")
           ps = ps.replace(old_start, new_start, 1)
 
-          old_cleanup = """    if (Test-Path -LiteralPath $ArchivePath) { Remove-Item -LiteralPath $ArchivePath -Force -ErrorAction SilentlyContinue }
-      if ($stage -and (Test-Path -LiteralPath $stage))"""
-          new_cleanup = """    if (Test-Path -LiteralPath $originalArchivePath) { Remove-Item -LiteralPath $originalArchivePath -Force -ErrorAction SilentlyContinue }
-      if ($stage -and (Test-Path -LiteralPath $stage))"""
+          old_cleanup = ps_block(
+              "    if (Test-Path -LiteralPath $ArchivePath) { Remove-Item -LiteralPath $ArchivePath -Force -ErrorAction SilentlyContinue }",
+              "      if ($stage -and (Test-Path -LiteralPath $stage))",
+          )
+          new_cleanup = ps_block(
+              "    if (Test-Path -LiteralPath $originalArchivePath) { Remove-Item -LiteralPath $originalArchivePath -Force -ErrorAction SilentlyContinue }",
+              "      if ($stage -and (Test-Path -LiteralPath $stage))",
+          )
           if ps.count(old_cleanup) != 1:
               raise SystemExit("Could not identify updater success cleanup block.")
           ps = ps.replace(old_cleanup, new_cleanup, 1)
 
-          old_catch = """    $previousRunScript = Join-Path $InstallDir 'Run_20BAR.bat'
-      if (Test-Path -LiteralPath $previousRunScript) {
-          $previousArgs = '/d /c ""{0}""' -f $previousRunScript
-          Start-Process -FilePath $env:ComSpec -ArgumentList $previousArgs -WorkingDirectory $InstallDir -ErrorAction SilentlyContinue
-          try { Log 'Attempted to relaunch the previous dashboard version.' } catch { }
-      }
-      Start-Process -FilePath 'notepad.exe' -ArgumentList "`"$logPath`"" -ErrorAction SilentlyContinue"""
-          new_catch = """    # Do not open Notepad automatically. Keep the error in update.log.
-      # Relaunch only if the app had been told to close and its original process is gone.
-      if ($shutdownRequested -and -not (Get-Process -Id $DashboardPid -ErrorAction SilentlyContinue)) {
-          $previousRunScript = Join-Path $InstallDir 'Run_20BAR.bat'
-          if (Test-Path -LiteralPath $previousRunScript) {
-              $previousArgs = '/d /c ""{0}""' -f $previousRunScript
-              Start-Process -FilePath $env:ComSpec -ArgumentList $previousArgs -WorkingDirectory $InstallDir -ErrorAction SilentlyContinue
-              try { Log 'Attempted to relaunch the previous dashboard version.' } catch { }
-          }
-      } else {
-          try { Log 'Dashboard was not stopped; leaving the existing dashboard running.' } catch { }
-      }"""
+          old_catch = ps_block(
+              "    $previousRunScript = Join-Path $InstallDir 'Run_20BAR.bat'",
+              "      if (Test-Path -LiteralPath $previousRunScript) {",
+              '          $previousArgs = \'/d /c ""{0}""\' -f $previousRunScript',
+              "          Start-Process -FilePath $env:ComSpec -ArgumentList $previousArgs -WorkingDirectory $InstallDir -ErrorAction SilentlyContinue",
+              "          try { Log 'Attempted to relaunch the previous dashboard version.' } catch { }",
+              "      }",
+              '      Start-Process -FilePath \'notepad.exe\' -ArgumentList "`"$logPath`"" -ErrorAction SilentlyContinue',
+          )
+          new_catch = ps_block(
+              "    # Do not open Notepad automatically. Keep the error in update.log.",
+              "      # Relaunch only if the app had been told to close and its original process is gone.",
+              "      if ($shutdownRequested -and -not (Get-Process -Id $DashboardPid -ErrorAction SilentlyContinue)) {",
+              "          $previousRunScript = Join-Path $InstallDir 'Run_20BAR.bat'",
+              "          if (Test-Path -LiteralPath $previousRunScript) {",
+              '              $previousArgs = \'/d /c ""{0}""\' -f $previousRunScript',
+              "              Start-Process -FilePath $env:ComSpec -ArgumentList $previousArgs -WorkingDirectory $InstallDir -ErrorAction SilentlyContinue",
+              "              try { Log 'Attempted to relaunch the previous dashboard version.' } catch { }",
+              "          }",
+              "      } else {",
+              "          try { Log 'Dashboard was not stopped; leaving the existing dashboard running.' } catch { }",
+              "      }",
+          )
           if ps.count(old_catch) != 1:
               raise SystemExit("Could not identify updater catch/relaunch block.")
           ps = ps.replace(old_catch, new_catch, 1)
 
-          old_finally = """finally {
-      if ($stage -and (Test-Path -LiteralPath $stage)) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
-      if ($backup -and (Test-Path -LiteralPath $backup)) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }
-  }"""
-          new_finally = """finally {
-      if ($stagedArchive -and (Test-Path -LiteralPath $stagedArchive)) { Remove-Item -LiteralPath $stagedArchive -Force -ErrorAction SilentlyContinue }
-      if ($stage -and (Test-Path -LiteralPath $stage)) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
-      if ($backup -and (Test-Path -LiteralPath $backup)) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }
-  }"""
+          old_finally = ps_block(
+              "finally {",
+              "      if ($stage -and (Test-Path -LiteralPath $stage)) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }",
+              "      if ($backup -and (Test-Path -LiteralPath $backup)) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }",
+              "  }",
+          )
+          new_finally = ps_block(
+              "finally {",
+              "      if ($stagedArchive -and (Test-Path -LiteralPath $stagedArchive)) { Remove-Item -LiteralPath $stagedArchive -Force -ErrorAction SilentlyContinue }",
+              "      if ($stage -and (Test-Path -LiteralPath $stage)) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }",
+              "      if ($backup -and (Test-Path -LiteralPath $backup)) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }",
+              "  }",
+          )
           if ps.count(old_finally) != 1:
               raise SystemExit("Could not identify updater finally block.")
           ps = ps.replace(old_finally, new_finally, 1)
 
+          ps = ps.replace("\n", ps_newline)
           members["Update_20BAR.ps1"] = (members["Update_20BAR.ps1"][0], ps.encode("utf-8"))
 
-          # Validate PowerShell parser syntax and package inventory using a
-          # lightweight structural check; Windows PowerShell 5.1 validation
-          # remains part of the end-user installation check.
           if "$shutdownRequested = $false" not in ps or "SHA-256 verified in TEMP staging" not in ps:
               raise SystemExit("Updater safety checks were not included.")
           if 'APP_VERSION = "1.4.1"' not in app or "20BAR-Update-Staging" not in app:
@@ -180,29 +217,38 @@ jobs:
               "sha256": sha256,
               "release_notes": "Keeps the 1.4.0 metric explanations and repairs automatic updates with verified TEMP staging before dashboard shutdown.",
               "release_notes_ru": "Сохранены пояснения показателей версии 1.4.0; автоматическое обновление исправлено: проверенная копия ZIP создаётся во временной папке до остановки панели.",
-              "release_notes_en": "Keeps the 1.4.0 metric explanations and repairs automatic updates with verified TEMP staging before dashboard shutdown."
+              "release_notes_en": "Keeps the 1.4.0 metric explanations and repairs automatic updates with verified TEMP staging before dashboard shutdown.",
           }
-          Path("latest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          Path("latest.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
           print(f"Built version 1.4.1; SHA-256={sha256}; ZIP size={output.stat().st_size} bytes")
           PY
 
       - name: Validate release files and PowerShell structure
+        shell: bash
         run: |
           python - <<'PY'
-          import json, zipfile
+          import json
+          import zipfile
+
           with open("latest.json", encoding="utf-8") as f:
-              m=json.load(f)
-          assert m["version"] == "1.4.1"
+              manifest = json.load(f)
+          assert manifest["version"] == "1.4.1"
+
           with zipfile.ZipFile("20BAR_Ozon_Monitor_Update.zip") as z:
               assert len(z.namelist()) == 5
               assert z.testzip() is None
-              ps=z.read("Update_20BAR.ps1").decode("utf-8")
+              ps = z.read("Update_20BAR.ps1").decode("utf-8")
               assert "Updater readiness marker written after staging verification" in ps
               assert "Start-Process -FilePath 'notepad.exe'" not in ps
-          print("Release validation passed:", m["version"], m["sha256"])
+
+          print("Release validation passed:", manifest["version"], manifest["sha256"])
           PY
 
       - name: Commit the complete update and manifest
+        shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

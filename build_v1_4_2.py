@@ -155,11 +155,8 @@ if app.index('with sales_tab:\n    st.subheader(tr("Настройки дета�
 compile(app, "app.py", "exec")
 members["app.py"] = (members["app.py"][0], app.encode("utf-8"))
 
-# Use the known-good updater from 1.4.1 unchanged.
-updater_path = Path("Update_20BAR_v1.4.1.ps1")
-if not updater_path.is_file():
-    raise SystemExit("Missing Update_20BAR_v1.4.1.ps1.")
-updater_bytes = updater_path.read_bytes()
+# Preserve the known-good updater from the checksum-verified 1.4.1 source ZIP.
+updater_bytes = members["Update_20BAR.ps1"][1]
 updater = updater_bytes.decode("utf-8-sig")
 for check in [
     "$stagedArchive = $null",
@@ -173,7 +170,6 @@ for check in [
         raise SystemExit(f"Updater is missing required logic: {check}")
 if "Start-Process -FilePath 'notepad.exe'" in updater:
     raise SystemExit("Updater must not open Notepad automatically.")
-members["Update_20BAR.ps1"] = (members["Update_20BAR.ps1"][0], updater_bytes)
 
 output_zip = Path("20BAR_Ozon_Monitor_Update.zip")
 with zipfile.ZipFile(output_zip, "w", compression=zipfile.ZIP_DEFLATED) as dst:

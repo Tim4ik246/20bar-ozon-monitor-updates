@@ -1,0 +1,79 @@
+name: Build 20BAR v1.4.2 test update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-v1-4-2.yml"
+      - "build_v1_4_2.py"
+
+permissions:
+  contents: write
+
+jobs:
+  build-update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out update repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build v1.4.2 from the published v1.4.1 package
+        run: python build_v1_4_2.py
+
+      - name: Validate release package and manifest
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import py_compile
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("20BAR_Ozon_Monitor_Update.zip")
+          manifest = json.loads(Path("latest.json").read_text(encoding="utf-8"))
+          assert manifest["version"] == "1.4.2"
+          assert hashlib.sha256(archive.read_bytes()).hexdigest() == manifest["sha256"]
+
+          required = {
+              "app.py",
+              "update_utils.py",
+              "requirements.txt",
+              "Run_20BAR.bat",
+              "Update_20BAR.ps1",
+          }
+          with zipfile.ZipFile(archive) as z:
+              assert set(z.namelist()) == required
+              assert z.testzip() is None
+              app = z.read("app.py").decode("utf-8")
+              updater = z.read("Update_20BAR.ps1").decode("utf-8-sig")
+              compile(app, "app.py", "exec")
+              assert 'APP_VERSION = "1.4.2"' in app
+              assert app.count('tr("Период графика", "Chart period")') == 1
+              assert app.count('tr("Минимум продаж в предыдущие 30 дней", "Minimum sales in previous 30 days")') == 1
+              assert app.count('tr("Минимальное падение для списка кандидатов", "Minimum decline for candidate list")') == 1
+              assert app.count('tr("Только товары с остатком больше 0", "Only products with stock above 0")') == 1
+              assert "Updater readiness marker written after staging verification" in updater
+              assert "Start-Process -FilePath 'notepad.exe'" not in updater
+          print("Validated v1.4.2:", manifest["sha256"])
+          PY
+
+      - name: Commit the complete update and manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 20BAR_Ozon_Monitor_Update.zip latest.json
+          git commit -m "Publish 20BAR Ozon Monitor v1.4.2 test update"
+          git push
+
+      - name: Upload the test update ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: 20BAR-Ozon-Monitor-v1.4.2-test
+          path: 20BAR_Ozon_Monitor_Update.zip
+          if-no-files-found: error
+          retention-days: 30

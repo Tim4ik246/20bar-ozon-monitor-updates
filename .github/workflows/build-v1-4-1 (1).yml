@@ -1,0 +1,207 @@
+name: Build 20BAR v1.4.1 update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-v1-4-1.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out update repository
+        uses: actions/checkout@v4
+
+      - name: Build combined update package
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import urllib.request
+          import zipfile
+          from pathlib import Path
+
+          repo = "Tim4ik246/20bar-ozon-monitor-updates"
+          source_url = f"https://raw.githubusercontent.com/{repo}/main/20BAR_Ozon_Monitor_Update.zip"
+          source_zip = Path("source_update.zip")
+          request = urllib.request.Request(
+              source_url,
+              headers={"User-Agent": "20BAR-Release-Builder/1.0"},
+          )
+          with urllib.request.urlopen(request, timeout=60) as response:
+              source_zip.write_bytes(response.read())
+
+          required = {
+              "app.py",
+              "update_utils.py",
+              "requirements.txt",
+              "Run_20BAR.bat",
+              "Update_20BAR.ps1",
+          }
+
+          with zipfile.ZipFile(source_zip, "r") as src:
+              names = set(src.namelist())
+              if names != required:
+                  raise SystemExit(f"Unexpected source ZIP contents: {sorted(names)}")
+              members = {
+                  info.filename: (info, src.read(info.filename))
+                  for info in src.infolist()
+              }
+              bad = src.testzip()
+              if bad:
+                  raise SystemExit(f"Source ZIP CRC failure: {bad}")
+
+          # Keep the already-published 1.4.0 application and its metric explanations,
+          # while changing the application version to 1.4.1.
+          app = members["app.py"][1].decode("utf-8")
+          old_version = 'APP_VERSION = "1.4.0"'
+          if app.count(old_version) != 1:
+              raise SystemExit("Could not identify the exact 1.4.0 app version declaration.")
+          app = app.replace(old_version, 'APP_VERSION = "1.4.1"', 1)
+
+          # Download updates to a stable TEMP folder instead of the app configuration
+          # directory, so the updater can make a separate verified copy before shutdown.
+          old_download = '                        archive = download_update_archive(manifest, APP_CONFIG_DIR / "updates")'
+          new_download = "\n".join([
+              '                        update_staging_dir = Path(os.getenv("TEMP", str(Path.home() / "AppData" / "Local" / "Temp"))) / "20BAR-Update-Staging"',
+              '                        update_staging_dir.mkdir(parents=True, exist_ok=True)',
+              '                        archive = download_update_archive(manifest, update_staging_dir)',
+          ])
+          if app.count(old_download) != 1:
+              raise SystemExit("Could not identify the exact update download destination in app.py.")
+          app = app.replace(old_download, new_download, 1)
+          members["app.py"] = (members["app.py"][0], app.encode("utf-8"))
+
+          # Use the separately uploaded, complete updater. Do not patch the old
+          # updater with fragile text replacements.
+          updater_path = Path("Update_20BAR_v1.4.1.ps1")
+          if not updater_path.is_file():
+              raise SystemExit("Missing Update_20BAR_v1.4.1.ps1 in the repository root.")
+
+          updater_bytes = updater_path.read_bytes()
+          updater = updater_bytes.decode("utf-8-sig")
+          required_updater_checks = [
+              "$stagedArchive = $null",
+              "$originalArchivePath = $ArchivePath",
+              "Copy-Item -LiteralPath $originalArchivePath -Destination $stagedArchive -Force",
+              "Get-FileHash -LiteralPath $stagedArchive -Algorithm SHA256",
+              "Updater readiness marker written after staging verification",
+              "20BAR-Update-Staging",
+          ]
+          for check in required_updater_checks:
+              if check not in updater:
+                  raise SystemExit(f"Replacement updater is missing required logic: {check}")
+          if "Start-Process -FilePath 'notepad.exe'" in updater:
+              raise SystemExit("Replacement updater must not open Notepad automatically.")
+
+          members["Update_20BAR.ps1"] = (
+              members["Update_20BAR.ps1"][0],
+              updater_bytes,
+          )
+
+          if 'APP_VERSION = "1.4.1"' not in app:
+              raise SystemExit("App version was not updated.")
+          if "20BAR-Update-Staging" not in app:
+              raise SystemExit("App TEMP download destination was not updated.")
+
+          output = Path("20BAR_Ozon_Monitor_Update.zip")
+          with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as dst:
+              for name in sorted(required):
+                  info, data = members[name]
+                  dst.writestr(info, data)
+
+          with zipfile.ZipFile(output, "r") as check:
+              if set(check.namelist()) != required:
+                  raise SystemExit("Built ZIP has an invalid file inventory.")
+              bad = check.testzip()
+              if bad:
+                  raise SystemExit(f"Built ZIP CRC failure: {bad}")
+              packaged_updater = check.read("Update_20BAR.ps1").decode("utf-8-sig")
+              if "Updater readiness marker written after staging verification" not in packaged_updater:
+                  raise SystemExit("The built ZIP does not contain the replacement updater.")
+
+          sha256 = hashlib.sha256(output.read_bytes()).hexdigest()
+          manifest = {
+              "version": "1.4.1",
+              "download_url": f"https://raw.githubusercontent.com/{repo}/main/20BAR_Ozon_Monitor_Update.zip",
+              "sha256": sha256,
+              "release_notes": "Keeps the 1.4.0 metric explanations and repairs automatic updates with verified TEMP staging before dashboard shutdown.",
+              "release_notes_ru": "Сохранены пояснения показателей версии 1.4.0; автоматическое обновление исправлено: проверенная копия ZIP создаётся во временной папке до остановки панели.",
+              "release_notes_en": "Keeps the 1.4.0 metric explanations and repairs automatic updates with verified TEMP staging before dashboard shutdown.",
+          }
+          Path("latest.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+
+          print(
+              f"Built version 1.4.1; SHA-256={sha256}; "
+              f"ZIP size={output.stat().st_size} bytes"
+          )
+          PY
+
+      - name: Validate release files and PowerShell structure
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import zipfile
+          from pathlib import Path
+
+          with open("latest.json", encoding="utf-8") as f:
+              manifest = json.load(f)
+
+          assert manifest["version"] == "1.4.1"
+          archive = Path("20BAR_Ozon_Monitor_Update.zip")
+          assert hashlib.sha256(archive.read_bytes()).hexdigest() == manifest["sha256"]
+
+          with zipfile.ZipFile(archive) as z:
+              expected = {
+                  "app.py",
+                  "update_utils.py",
+                  "requirements.txt",
+                  "Run_20BAR.bat",
+                  "Update_20BAR.ps1",
+              }
+              assert set(z.namelist()) == expected
+              assert z.testzip() is None
+
+              app = z.read("app.py").decode("utf-8")
+              ps = z.read("Update_20BAR.ps1").decode("utf-8-sig")
+
+              assert 'APP_VERSION = "1.4.1"' in app
+              assert "20BAR-Update-Staging" in app
+              assert "Updater readiness marker written after staging verification" in ps
+              assert "Get-FileHash -LiteralPath $stagedArchive -Algorithm SHA256" in ps
+              assert "Start-Process -FilePath 'notepad.exe'" not in ps
+
+          print("Release validation passed:", manifest["version"], manifest["sha256"])
+          PY
+
+      - name: Commit the complete update and manifest
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 20BAR_Ozon_Monitor_Update.zip latest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish 20BAR Ozon Monitor v1.4.1"
+            git push
+          else
+            echo "Release files are already up to date."
+          fi
+
+      - name: Upload the combined update ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: 20BAR-Ozon-Monitor-v1.4.1
+          path: 20BAR_Ozon_Monitor_Update.zip
+          if-no-files-found: error
+          retention-days: 30

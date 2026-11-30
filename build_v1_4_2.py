@@ -9,6 +9,7 @@ from pathlib import Path
 
 REPO = "Tim4ik246/20bar-ozon-monitor-updates"
 BASE_VERSION = "1.4.1"
+BASE_COMMIT = "19e8dea252c8895a3964427baf195bbef7c34428"
 NEW_VERSION = "1.4.2"
 FILES = {
     "app.py",
@@ -35,14 +36,15 @@ def replace_once(source, old, new, description):
 
 
 # Start only from the published, checksum-verified 1.4.1 release.
-manifest_url = f"https://raw.githubusercontent.com/{REPO}/main/latest.json"
+manifest_url = f"https://raw.githubusercontent.com/{REPO}/{BASE_COMMIT}/latest.json"
 source_manifest = json.loads(get_bytes(manifest_url).decode("utf-8"))
 if source_manifest.get("version") != BASE_VERSION:
     raise SystemExit(
         f"Expected source version {BASE_VERSION}; found {source_manifest.get('version')!r}."
     )
 
-source_data = get_bytes(source_manifest["download_url"])
+source_zip_url = f"https://raw.githubusercontent.com/{REPO}/{BASE_COMMIT}/20BAR_Ozon_Monitor_Update.zip"
+source_data = get_bytes(source_zip_url)
 source_hash = hashlib.sha256(source_data).hexdigest()
 if source_hash.lower() != str(source_manifest.get("sha256", "")).lower():
     raise SystemExit("Published source ZIP SHA-256 does not match latest.json.")
@@ -161,8 +163,8 @@ updater = updater_bytes.decode("utf-8-sig")
 updater = replace_once(
     updater,
     '    if ($null -ne $pipOutput) { $pipOutput | Out-File -LiteralPath $logPath -Append -Encoding UTF8 }',
-    '    if ($null -ne $pipOutput) { foreach ($pipLine in $pipOutput) { Log ([string]$pipLine) } }',
-    "pip output logging (avoid reopening updater stdout log)",
+    '    # Keep pip output captured in memory; do not write to the updater log from this child process.',
+    "pip output logging (avoid updater log file lock)",
 )
 for check in [
     "$stagedArchive = $null",
@@ -171,7 +173,7 @@ for check in [
     "Get-FileHash -LiteralPath $stagedArchive -Algorithm SHA256",
     "Updater readiness marker written after staging verification",
     "20BAR-Update-Staging",
-    "foreach ($pipLine in $pipOutput) { Log ([string]$pipLine) }",
+    "# Keep pip output captured in memory; do not write to the updater log from this child process.",
 ]:
     if check not in updater:
         raise SystemExit(f"Updater is missing required logic: {check}")

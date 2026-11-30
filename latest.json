@@ -1,7 +1,7 @@
 {
   "version": "1.4.2",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "894a5f66e6cf2866ed9925c514f15cbd3ce37fcdd062bd84c06e033e9af3ab13",
+  "sha256": "b83edb2d0003ab7b476a561d5824b25293294c592da399f05cdd748eaa6dd56a",
   "release_notes": "Moves the Detailed Monitoring filters from the main sidebar into the Detailed Monitoring tab. Keeps verified TEMP staging for safe automatic updates.",
   "release_notes_ru": "Настройки периода графика, минимальных продаж, порога падения и наличия перенесены из боковой панели в раздел «Детальный мониторинг». Сохранено безопасное обновление через проверенную временную копию ZIP.",
   "release_notes_en": "Moves chart period, minimum sales, decline threshold and in-stock filters from the sidebar into the Detailed Monitoring tab. Keeps verified TEMP staging for safe automatic updates."

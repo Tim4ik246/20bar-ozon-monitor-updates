@@ -1,8 +1,8 @@
 {
-  "version": "1.3.6",
+  "version": "1.3.7",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "db55f4d771dd069186a24d5b04acb35fa265820ec080ccfd7152b3a7669f0c64",
-  "release_notes": "Removed Streamlit and NumPy/Pandas deprecation warnings.",
-  "release_notes_ru": "Убраны предупреждения совместимости Streamlit и NumPy/Pandas.",
-  "release_notes_en": "Removed Streamlit and NumPy/Pandas deprecation warnings."
+  "sha256": "0524349253c1c3ff4b6daee01dc3c20ccf6495166c9e96c25cee22b3275cbd36",
+  "release_notes": "Fixed updater launch: no detached flags, captured diagnostics, and a startup handshake before the dashboard closes.",
+  "release_notes_ru": "Исправлен запуск обновления: PowerShell запускается без detached-флагов, пишет диагностику и подтверждает старт до закрытия панели.",
+  "release_notes_en": "Fixed updater launch: no detached flags, captured diagnostics, and a startup handshake before the dashboard closes."
 }

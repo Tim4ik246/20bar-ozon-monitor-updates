@@ -177,6 +177,14 @@ for check in [
 ]:
     if check not in updater:
         raise SystemExit(f"Updater is missing required logic: {check}")
+
+# IMPORTANT: write the corrected updater back into the package members.
+# Without this assignment, the ZIP would still contain the original, broken updater.
+members["Update_20BAR.ps1"] = (
+    members["Update_20BAR.ps1"][0],
+    updater.encode("utf-8"),
+)
+
 if "Start-Process -FilePath 'notepad.exe'" in updater:
     raise SystemExit("Updater must not open Notepad automatically.")
 
@@ -197,6 +205,10 @@ with zipfile.ZipFile(output_zip, "r") as check:
         raise SystemExit("Built ZIP is missing the new settings panel.")
     if "Updater readiness marker written after staging verification" not in built_updater:
         raise SystemExit("Built ZIP is missing the v1.4.1 updater.")
+    if "# Keep pip output captured in memory; do not write to the updater log from this child process." not in built_updater:
+        raise SystemExit("Built ZIP is missing the updater log-lock fix.")
+    if "Out-File -LiteralPath $logPath -Append -Encoding UTF8" in built_updater:
+        raise SystemExit("Built ZIP still writes pip output to the locked updater log.")
 
 sha256 = hashlib.sha256(output_zip.read_bytes()).hexdigest()
 new_manifest = {
@@ -211,4 +223,5 @@ Path("latest.json").write_text(
     json.dumps(new_manifest, ensure_ascii=False, indent=2) + "\n",
     encoding="utf-8",
 )
+source_zip.unlink(missing_ok=True)
 print(f"Built {NEW_VERSION}; SHA-256={sha256}; ZIP size={output_zip.stat().st_size} bytes")

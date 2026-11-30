@@ -158,6 +158,12 @@ members["app.py"] = (members["app.py"][0], app.encode("utf-8"))
 # Preserve the known-good updater from the checksum-verified 1.4.1 source ZIP.
 updater_bytes = members["Update_20BAR.ps1"][1]
 updater = updater_bytes.decode("utf-8-sig")
+updater = replace_once(
+    updater,
+    '    if ($null -ne $pipOutput) { $pipOutput | Out-File -LiteralPath $logPath -Append -Encoding UTF8 }',
+    '    if ($null -ne $pipOutput) { foreach ($pipLine in $pipOutput) { Log ([string]$pipLine) } }',
+    "pip output logging (avoid reopening updater stdout log)",
+)
 for check in [
     "$stagedArchive = $null",
     "$originalArchivePath = $ArchivePath",
@@ -165,6 +171,7 @@ for check in [
     "Get-FileHash -LiteralPath $stagedArchive -Algorithm SHA256",
     "Updater readiness marker written after staging verification",
     "20BAR-Update-Staging",
+    "foreach ($pipLine in $pipOutput) { Log ([string]$pipLine) }",
 ]:
     if check not in updater:
         raise SystemExit(f"Updater is missing required logic: {check}")

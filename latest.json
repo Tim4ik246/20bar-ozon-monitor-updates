@@ -1,8 +1,8 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "61aa2e0e5e1766569b9dc2cdd62b3414d2c2844ab52e1e1debb4ad26faa9a5cd",
-  "release_notes": "Added clear bilingual explanations to every homepage metric detail window.",
-  "release_notes_ru": "Добавлены понятные русские и английские пояснения ко всем окнам подробностей показателей главной страницы.",
-  "release_notes_en": "Added clear bilingual explanations to every homepage metric detail window."
+  "sha256": "53d15421a41463cbc6f99022b6ae68d2e80370659137eb007fd936a70c929ace",
+  "release_notes": "Keeps the 1.4.0 metric explanations and repairs automatic updates with verified TEMP staging before dashboard shutdown.",
+  "release_notes_ru": "Сохранены пояснения показателей версии 1.4.0; автоматическое обновление исправлено: проверенная копия ZIP создаётся во временной папке до остановки панели.",
+  "release_notes_en": "Keeps the 1.4.0 metric explanations and repairs automatic updates with verified TEMP staging before dashboard shutdown."
 }

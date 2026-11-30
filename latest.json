@@ -1,8 +1,8 @@
 {
-  "version": "1.4.2",
+  "version": "1.4.3",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "b83edb2d0003ab7b476a561d5824b25293294c592da399f05cdd748eaa6dd56a",
-  "release_notes": "Moves the Detailed Monitoring filters from the main sidebar into the Detailed Monitoring tab. Keeps verified TEMP staging for safe automatic updates.",
-  "release_notes_ru": "Настройки периода графика, минимальных продаж, порога падения и наличия перенесены из боковой панели в раздел «Детальный мониторинг». Сохранено безопасное обновление через проверенную временную копию ZIP.",
-  "release_notes_en": "Moves chart period, minimum sales, decline threshold and in-stock filters from the sidebar into the Detailed Monitoring tab. Keeps verified TEMP staging for safe automatic updates."
+  "sha256": "9ff6dbf5fd015f888aa704996e88de99ce2624bc77cb7a38738b35983e6dec88",
+  "release_notes": "Adds adjustable historical-stock filtering to Detailed Monitoring. Products with stock below the selected minimum for the configured number of days in the latest 30 complete days are excluded from price-drop candidates.",
+  "release_notes_ru": "В «Детальный мониторинг» добавлена настройка исторических остатков: можно задать минимальный остаток и число дней с остатком ниже порога, после которых товар исключается из кандидатов на падение продаж.",
+  "release_notes_en": "Adds adjustable historical-stock filtering to Detailed Monitoring: set the minimum stock and the number of low-stock days required to exclude a product from price-drop candidates."
 }

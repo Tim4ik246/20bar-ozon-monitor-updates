@@ -1,8 +1,8 @@
 {
-  "version": "1.3.5",
+  "version": "1.3.6",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "bf550b62bade3f4d72906f574df20f892f1dfe18c1a134abd9e7993276d34653",
-  "release_notes": "Fixed the updater handoff and dashboard restart verification.",
-  "release_notes_ru": "Исправлен запуск обновления и проверка перезапуска Streamlit.",
-  "release_notes_en": "Fixed the updater handoff and dashboard restart verification."
+  "sha256": "db55f4d771dd069186a24d5b04acb35fa265820ec080ccfd7152b3a7669f0c64",
+  "release_notes": "Removed Streamlit and NumPy/Pandas deprecation warnings.",
+  "release_notes_ru": "Убраны предупреждения совместимости Streamlit и NumPy/Pandas.",
+  "release_notes_en": "Removed Streamlit and NumPy/Pandas deprecation warnings."
 }

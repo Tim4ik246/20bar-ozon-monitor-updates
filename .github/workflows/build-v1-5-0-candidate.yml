@@ -1,0 +1,36 @@
+name: Build 20BAR v1.5.0 candidate
+
+on:
+  push:
+    branches:
+      - feature/new-home-navigation
+    paths:
+      - "candidate/20BAR_Ozon_Monitor_Update_v1.5.0.zip"
+
+permissions:
+  contents: read
+
+jobs:
+  build-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out candidate branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate and build candidate ZIP
+        run: python build_v1_5_0_candidate.py
+
+      - name: Upload candidate for local testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: 20BAR-Ozon-Monitor-v1.5.0-CANDIDATE
+          path: |
+            dist/20BAR_Ozon_Monitor_Update_v1.5.0.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

@@ -5,7 +5,10 @@ on:
     branches:
       - feature/new-home-navigation
     paths:
-      - "candidate/20BAR_Ozon_Monitor_Update_v1.5.0.zip"
+      - "create_v1_5_0_candidate.py"
+      - "build_v1_5_0_candidate.py"
+      - ".github/workflows/build-v1-5-0-candidate.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,6 +24,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Create candidate ZIP from verified v1.4.4 package
+        run: python create_v1_5_0_candidate.py
 
       - name: Validate and build candidate ZIP
         run: python build_v1_5_0_candidate.py

@@ -846,8 +846,7 @@ def main() -> None:
         members = {info.filename: (info, src.read(info.filename)) for info in src.infolist()}
 
     app = members["app.py"][1].decode("utf-8")
-    patched_app = patch_app(app)
-    patched_app = patch_settings_persistence(patched_app)
+    patched_app = patch_settings_persistence(app)
     members["app.py"] = (members["app.py"][0], patched_app.encode("utf-8"))
 
     checks = [

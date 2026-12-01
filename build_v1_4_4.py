@@ -45,12 +45,6 @@ def patch_app(app: str) -> str:
         f'APP_VERSION = "{NEW_VERSION}"',
         "app version declaration",
     )
-    app = replace_once(
-        app,
-        "from sqlalchemy import create_engine, text",
-        "from sqlalchemy import bindparam, create_engine, text",
-        "SQLAlchemy import",
-    )
 
     helper = r'''
 

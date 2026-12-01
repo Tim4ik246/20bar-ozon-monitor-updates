@@ -212,7 +212,7 @@ def patch_app(app: str) -> str:
     detailed_function = function_from_block(
         detailed_block,
         "with sales_tab:\n",
-        "def render_detailed_monitoring(daily_raw: pd.DataFrame, products: pd.DataFrame, chart_start: date, today: date, query_start: date, channel_choice: list[str], db_cache_key: str, engine, **settings: object) -> pd.DataFrame:",
+        "def render_detailed_monitoring(daily_raw: pd.DataFrame, products: pd.DataFrame, chart_start: date, today: date, query_start: date, channel_choice: list[str], db_cache_key: str, engine, min_previous_sales: int, minimum_stock_level: int, min_drop_pct: int, only_in_stock: bool, low_stock_days_to_exclude: int) -> pd.DataFrame:",
         extra_body_prefix="comparison = pd.DataFrame()",
         extra_body_suffix="return comparison",
     )
@@ -305,6 +305,7 @@ if active_section in ("home", "our_monitor") and not channel_choice:
     db_cache_key: str,
     engine,
 ) -> None:
+    products = products.drop_duplicates(subset=["internal_id"]).copy()
     detailed_tab, weekly_tab, pricing_tab = st.tabs([
         tr("📉 Детальный мониторинг", "📉 Detailed monitoring"),
         tr("📊 Недельные продажи Ozon", "📊 Weekly Ozon sales"),
@@ -361,7 +362,7 @@ if active_section == "our_monitor":
         db_cache_key,
         engine,
     )
-elif active_section == "competitor_monitor":
+if active_section == "competitor_monitor":
     render_competitor_monitor()
 '''
     # Assemble: preserve all original connection, sidebar and data functions,
@@ -391,13 +392,7 @@ elif active_section == "competitor_monitor":
     if '"home", "our_monitor", "competitor_monitor"' not in result:
         fail("Navigation section identifiers are missing")
     if 'if active_section == "competitor_monitor":' not in result:
-        # Keep the explicit branch marker used by the independent candidate validator.
-        result = replace_once(
-            result,
-            'elif active_section == "competitor_monitor":',
-            'elif active_section == "competitor_monitor":',
-            "Competitor Monitor route marker",
-        )
+        fail("Competitor Monitor route marker is missing")
     if 'if active_section == "our_monitor":' not in result:
         fail("Our Monitor route marker is missing")
     return result

@@ -1,8 +1,8 @@
 {
-  "version": "1.4.4",
+  "version": "1.5.0",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "692ce05c8f0cc20dc1da160023e6105abf4a8def24addda804499e7b6531c913",
-  "release_notes": "Persists dashboard preferences across language changes, data refreshes and app restarts; adds separate reset buttons for sales source, Detailed Monitoring, product chart and pricing recommendation settings.",
-  "release_notes_ru": "Настройки сохраняются при смене языка, обновлении данных и перезапуске приложения. Добавлены отдельные кнопки сброса для источника продаж, детального мониторинга, графика товара и ценовых рекомендаций.",
-  "release_notes_en": "Keeps settings when switching languages, refreshing data or restarting the app. Adds separate reset buttons for each settings group."
+  "sha256": "eeed329e9844d032f776f8c0205ae495391896ebf28f01a0439248515bbe2649",
+  "release_notes": "Adds a main Home page with two separate sections: Our Monitor (the existing monitoring) and Competitor Monitor (placeholder, under development). Login, sidebar, settings and calculations are unchanged.",
+  "release_notes_ru": "Добавлена главная страница с двумя отдельными разделами: «Наш мониторинг» (существующий мониторинг) и «Мониторинг конкурентов» (заготовка, в разработке). Вход, боковая панель, настройки и расчёты не изменены.",
+  "release_notes_en": "Adds a main Home page with two separate sections: Our Monitor (existing monitoring) and Competitor Monitor (placeholder, in development). Login, sidebar, settings and calculations are unchanged."
 }

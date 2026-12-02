@@ -1,8 +1,8 @@
 {
-  "version": "1.5.2",
+  "version": "1.5.3",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "4b58ecab55d9284e4d463681ea8745395779fcd78ee3754c53e078477c6dfb50",
-  "release_notes": "Fixes contrast across dark/light Windows themes, updates Streamlit 1.49+ buttons and tabs, forces preview-matched white backgrounds and blue palettes on every Plotly chart (theme=None), and preserves every v1.5.0 feature.",
-  "release_notes_ru": "Исправлена контрастность текста, полей, таблиц, вкладок и кнопок (в том числе при тёмной теме Windows) и включена единая светлая палитра графиков как в превью. Все функции, настройки и расчёты v1.5.0 полностью сохранены.",
-  "release_notes_en": "Fixed text/button/tab/table contrast under dark OS themes and applied light preview chart colors with theme=None while preserving every v1.5.0 feature."
+  "sha256": "0c6757c003c5130d0d818da1cace9d3392d9af99cb86b3673d6aa39e547e359c",
+  "release_notes": "Full Preview UI upgrade: 9-item deep-navy sidebar (Home, Our Monitor, Competitor Monitor, Products, Price History, Sales & Stock, Alerts, Parser & Schema, Settings), high-contrast light cards, theme=None charts, and 100% preserved v1.5.0 logic.",
+  "release_notes_ru": "Новый интерфейс как в макете превью: тёмно-синяя боковая панель с 9 разделами (Главная, Наш мониторинг, Мониторинг конкурентов, Товары, История цен, Продажи и остатки, Уведомления, Парсер и схема, Настройки), высокая контрастность, графики theme=None и полное сохранение всех функций v1.5.0.",
+  "release_notes_en": "Full preview UI upgrade with 9-item deep-navy sidebar, dedicated Competitor Monitor & Settings pages, high-contrast light cards, theme=None Plotly charts, and all v1.5.0 features preserved."
 }

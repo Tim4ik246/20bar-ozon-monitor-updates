@@ -1,8 +1,8 @@
 {
-  "version": "1.5.3",
+  "version": "1.5.5",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "0c6757c003c5130d0d818da1cace9d3392d9af99cb86b3673d6aa39e547e359c",
-  "release_notes": "Full Preview UI upgrade: 9-item deep-navy sidebar (Home, Our Monitor, Competitor Monitor, Products, Price History, Sales & Stock, Alerts, Parser & Schema, Settings), high-contrast light cards, theme=None charts, and 100% preserved v1.5.0 logic.",
-  "release_notes_ru": "Новый интерфейс как в макете превью: тёмно-синяя боковая панель с 9 разделами (Главная, Наш мониторинг, Мониторинг конкурентов, Товары, История цен, Продажи и остатки, Уведомления, Парсер и схема, Настройки), высокая контрастность, графики theme=None и полное сохранение всех функций v1.5.0.",
-  "release_notes_en": "Full preview UI upgrade with 9-item deep-navy sidebar, dedicated Competitor Monitor & Settings pages, high-contrast light cards, theme=None Plotly charts, and all v1.5.0 features preserved."
+  "sha256": "ea47a1a77a226bbd2f53794e23159a8af464035001a415bfe137825cff4b5bcc",
+  "release_notes": "v1.5.5: Added exact WBLink multi-card grouping by 20BAR SKU, live ozon.ru buyer & Ozon Card price comparison vs Product.price and recent Sale orders with automatic price-drop flagging, plus Ozon catalog search lookup.",
+  "release_notes_ru": "v1.5.5: Точное связывание карточек через WBLink с группировкой по SKU 20BAR, сравнение живой цены витрины Ozon и последних заказов Sale против Product.price с флагами снижения цены, а также поиск по каталогу Ozon.",
+  "release_notes_en": "v1.5.5: Exact WBLink multi-card SKU grouping, side-by-side live ozon.ru & Sale vs Product.price comparison with automatic drop flags, and unified WBLink + Ozon catalog search."
 }

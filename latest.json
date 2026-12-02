@@ -1,8 +1,8 @@
 {
-  "version": "1.5.1",
+  "version": "1.5.2",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "36c2bf9d666aaae84bae3e12f7c2d703ae21b7a0e20176f1c45540b92e8fea45",
-  "release_notes": "Applies the unified navy and light blue-grey 20BAR visual design across Home, Our Monitor, Competitor Monitor, sidebar, and DB login while preserving every v1.5.0 feature, setting, and calculation. Connects Competitor Monitor to real MySQL Product and link tables.",
-  "release_notes_ru": "Обновлён единый дизайн 20BAR (тёмно-синяя боковая панель, светлый фон, белые карточки и синие графики) для всех разделов и окна входа. Все функции, настройки и расчёты v1.5.0 полностью сохранены; в «Мониторинге конкурентов» подключены реальные товары из базы.",
-  "release_notes_en": "Unified 20BAR visual design across all pages and login with all v1.5.0 features preserved and real Product data wired into Competitor Monitor."
+  "sha256": "4b58ecab55d9284e4d463681ea8745395779fcd78ee3754c53e078477c6dfb50",
+  "release_notes": "Fixes contrast across dark/light Windows themes, updates Streamlit 1.49+ buttons and tabs, forces preview-matched white backgrounds and blue palettes on every Plotly chart (theme=None), and preserves every v1.5.0 feature.",
+  "release_notes_ru": "Исправлена контрастность текста, полей, таблиц, вкладок и кнопок (в том числе при тёмной теме Windows) и включена единая светлая палитра графиков как в превью. Все функции, настройки и расчёты v1.5.0 полностью сохранены.",
+  "release_notes_en": "Fixed text/button/tab/table contrast under dark OS themes and applied light preview chart colors with theme=None while preserving every v1.5.0 feature."
 }

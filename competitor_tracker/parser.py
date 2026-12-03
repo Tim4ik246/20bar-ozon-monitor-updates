@@ -45,7 +45,6 @@ def _price(value: Any) -> Decimal | None:
     raw = re.sub(r"[^0-9.,]", "", str(value)).replace(" ", "")
     if not raw:
         return None
-    # Ozon prices are normally integer rubles; tolerate decimal JSON values.
     raw = raw.replace(",", ".")
     try:
         parsed = Decimal(raw)
@@ -84,6 +83,11 @@ def parse_product_url(url: str, timeout_ms: int = 30000) -> ParsedCompetitorProd
             title_raw = page.title()
             body = page.locator("body").inner_text(timeout=10000)
             html = page.content()
+            raw_state = None
+            try:
+                raw_state = page.locator('[id*="state-webPrice"]').first.get_attribute("data-state", timeout=3000)
+            except Exception:
+                pass
             browser.close()
     except PlaywrightTimeoutError as exc:
         raise ParserError("Ozon did not load the product page in time. No bypass will be attempted.") from exc
@@ -97,7 +101,6 @@ def parse_product_url(url: str, timeout_ms: int = 30000) -> ParsedCompetitorProd
     title = re.sub(r"\s*[-–|]\s*(купить.*|ozon.*)$", "", title_raw, flags=re.I).strip() or title_raw
     current = card = original = None
 
-    # Read structured product data when Ozon exposes it.
     for match in re.finditer(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html, re.I | re.S):
         try:
             obj = json.loads(match.group(1).strip())
@@ -111,23 +114,14 @@ def parse_product_url(url: str, timeout_ms: int = 30000) -> ParsedCompetitorProd
         except Exception:
             continue
 
-    # Read Ozon's exposed price-state payload if present.
-    try:
-        raw_state = page_state = None
-        # Keep extraction within the page DOM; no hidden API calls.
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            page = browser.new_page(locale="ru-RU")
-            page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
-            raw_state = page.locator('[id*="state-webPrice"]').first.get_attribute("data-state", timeout=3000)
-            browser.close()
-        if raw_state:
+    if raw_state:
+        try:
             state = json.loads(raw_state)
             card = _price(state.get("cardPrice"))
             current = _price(state.get("price")) or current
             original = _price(state.get("originalPrice") or state.get("oldPrice"))
-    except Exception:
-        pass
+        except Exception:
+            pass
 
     if current is None:
         amounts = [_price(x) for x in re.findall(r"([\d\s.,]+)\s*₽", body)]
@@ -141,7 +135,7 @@ def parse_product_url(url: str, timeout_ms: int = 30000) -> ParsedCompetitorProd
     out_of_stock = any(text in lowered for text in ("этот товар закончился", "товар закончился", "узнать о поступлении"))
     stock_match = re.search(r"Осталось\s+(?:всего\s+)?(\d+)\s*(?:шт|штук)", body, re.I)
     stock_count = int(stock_match.group(1)) if stock_match else (0 if out_of_stock else None)
-    in_stock = False if out_of_stock else (True if stock_count is not None or current is not None else None)
+    in_stock = False if out_of_stock else True
 
     return ParsedCompetitorProduct(
         sku=sku, url=url, title=title[:500], current_price=current,

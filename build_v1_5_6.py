@@ -25,7 +25,7 @@ from pathlib import Path
 REPO = "Tim4ik246/20bar-ozon-monitor-updates"
 BASE_VERSION = "1.5.0"
 BASE_COMMIT = "06bdc4014f836f13fdad19ff6ce19d1a7b76d698"
-NEW_VERSION = "1.5.6"
+NEW_VERSION = "1.5.7"
 FILES = {
     "app.py",
     "update_utils.py",
@@ -1454,7 +1454,7 @@ def _scan_json_for_ozon_fields(obj: object, result: dict) -> None:
             _scan_json_for_ozon_fields(item, result)
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)
 def fetch_ozon_public_card(sku_or_url: str) -> dict:
     """Best-effort public Ozon listing read (no CAPTCHA/anti-bot bypass)."""
     sku = _extract_ozon_sku_from_text(sku_or_url)
@@ -1549,7 +1549,7 @@ def fetch_ozon_public_card(sku_or_url: str) -> dict:
         result["live_status"] = "error"
         result["error"] = str(exc)[:80]
 
-    if result["live_status"] == "ok" and not result["title"] and not result["current_price"]:
+    if result["live_status"] not in ("blocked", "invalid") and not result["current_price"]:
         try:
             req_html = urllib.request.Request(ozon_url, headers=headers)
             with urllib.request.urlopen(req_html, timeout=8) as resp_h:
@@ -1566,16 +1566,29 @@ def fetch_ozon_public_card(sku_or_url: str) -> dict:
         except urllib.error.HTTPError as exc:
             result["live_status"] = "blocked" if exc.code in (403, 429) else "error"
             result["error"] = f"HTTP {exc.code}"
-        except Exception:
-            pass
+            # Ozon's public JSON-LD often carries offers.price even when widgetStates does not.
+            for script_match in re.finditer(r'<script\b[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', page_html, re.I | re.S):
+                try:
+                    ld_obj = json.loads(html.unescape(script_match.group(1)).strip())
+                except (TypeError, ValueError):
+                    continue
+                _scan_json_for_ozon_fields(ld_obj, result)
+                offer_items = ld_obj.get("offers") if isinstance(ld_obj, dict) else None
+                for offer in (offer_items if isinstance(offer_items, list) else [offer_items]):
+                    if isinstance(offer, dict) and not result["current_price"]:
+                        result["current_price"] = _clean_price_number(offer.get("price"))
+        except Exception as exc:
+            if not result["current_price"]:
+                result["live_status"] = "error"
+                result["error"] = f"HTML fallback: {str(exc)[:65]}"
 
     if not result["availability"] and result["current_price"]:
         result["availability"] = "in_stock"
     if result["current_price"] and result["old_price"] and result["old_price"] > result["current_price"]:
         result["discount_pct"] = round((result["old_price"] - result["current_price"]) / result["old_price"] * 100)
-    if result["live_status"] == "ok" and not result["title"] and not result["current_price"]:
-        result["live_status"] = "blocked"
-        result["error"] = "Antibot / empty public response"
+    if not result["current_price"] and result["live_status"] == "ok":
+        result["live_status"] = "price_not_found"
+        result["error"] = "Ozon page loaded, but no public price field was found"
     return result
 
 
@@ -1817,7 +1830,16 @@ def render_ozon_card_html(container, card: dict, tr_fn, drop_threshold_pct: floa
     sale_p = _clean_price_number(card.get("latest_sale_price"))
     sale_dt = str(card.get("latest_sale_date") or "").strip()
 
-    cur_txt = f"{cur_p:,.0f} ₽".replace(",", " ") if cur_p else tr_fn("Цена Ozon не загружена", "Live Ozon price pending")
+    if cur_p:
+        cur_txt = f"{cur_p:,.0f} ₽".replace(",", " ")
+    elif card.get("live_status") == "blocked":
+        cur_txt = tr_fn("Ozon ограничил запрос", "Ozon request blocked")
+    elif card.get("live_status") == "error":
+        cur_txt = tr_fn("Ошибка загрузки цены", "Price request failed")
+    elif card.get("live_status") == "price_not_found":
+        cur_txt = tr_fn("Цена не найдена в открытых данных", "Price not found in public data")
+    else:
+        cur_txt = tr_fn("Цена Ozon пока недоступна", "Ozon price unavailable")
     old_txt = f'<span style="color:#94A3B8;text-decoration:line-through;font-size:0.8rem;margin-left:8px;">{old_p:,.0f} ₽</span>'.replace(",", " ") if old_p else ""
     disc_txt = f'<span class="ozon-card-badge" style="background:#FEE2E2;color:#B91C1C;">-{int(disc)}%</span>' if disc else ""
     ozon_card_txt = f"{card_p:,.0f} ₽".replace(",", " ") if card_p else "—"
@@ -1908,10 +1930,10 @@ def render_ozon_card_html(container, card: dict, tr_fn, drop_threshold_pct: floa
             f'{html.escape(tr_fn("В WBLink заполнены ozon_id / OZON, но не указан публичный ozon_sku — воспользуйтесь поиском Ozon ниже.", "WBLink has ozon_id / OZON article but empty ozon_sku — use the Ozon search link below."))}'
             f'</div>'
         )
-    elif card.get("live_status") == "error" and card.get("error"):
+    elif card.get("live_status") in ("error", "price_not_found") and card.get("error"):
         status_note = (
             f'<div style="font-size:0.72rem;color:#64748B;margin-bottom:6px;">'
-            f'{html.escape(tr_fn("Живой запрос Ozon:", "Live Ozon note:"))} {html.escape(str(card.get("error")))}'
+            f'{html.escape(tr_fn("Результат запроса Ozon:", "Ozon request result:"))} {html.escape(str(card.get("error")))}'
             f'</div>'
         )
 
@@ -3378,7 +3400,7 @@ if nav_page == "settings":
 '''
 
 
-def patch_v1_5_6(app: str) -> str:
+def patch_v1_5_7(app: str) -> str:
     app = replace_once(
         app,
         "import json\n",
@@ -4335,7 +4357,7 @@ def main() -> None:
         members = {info.filename: (info, src.read(info.filename)) for info in src.infolist()}
 
     app = members["app.py"][1].decode("utf-8")
-    patched_app = patch_v1_5_6(app)
+    patched_app = patch_v1_5_7(app)
     members["app.py"] = (members["app.py"][0], patched_app.encode("utf-8"))
 
     output_zip = Path("20BAR_Ozon_Monitor_Update.zip")
@@ -4358,9 +4380,9 @@ def main() -> None:
         "version": NEW_VERSION,
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
-        "release_notes": "v1.5.6: Fixed drop_threshold_pct NameError in Products search and added automatic WBLink.ozon_sku -> https://www.ozon.ru/product/{ozon_sku} card URLs (first by default with SKU switcher) plus built-in Ozon parser previews across Products, Our Monitor, and tables.",
-        "release_notes_ru": "v1.5.6: Исправлена ошибка drop_threshold_pct и добавлена автоматическая генерация ссылок https://www.ozon.ru/product/{ozon_sku} по колонке WBLink.ozon_sku (первая по умолчанию с выбором другой) и превью карточек через встроенный парсер в Товарах, Нашем мониторинге и таблицах.",
-        "release_notes_en": "v1.5.6: Fixed drop_threshold_pct NameError and added automatic WBLink.ozon_sku product links (https://www.ozon.ru/product/{ozon_sku}, first by default with switcher) plus built-in Ozon parser card previews in Products, Our Monitor, and tables.",
+        "release_notes": "v1.5.7: Fixed drop_threshold_pct NameError in Products search and added automatic WBLink.ozon_sku -> https://www.ozon.ru/product/{ozon_sku} card URLs (first by default with SKU switcher) plus built-in Ozon parser previews across Products, Our Monitor, and tables.",
+        "release_notes_ru": "v1.5.7: Исправлена ошибка drop_threshold_pct и добавлена автоматическая генерация ссылок https://www.ozon.ru/product/{ozon_sku} по колонке WBLink.ozon_sku (первая по умолчанию с выбором другой) и превью карточек через встроенный парсер в Товарах, Нашем мониторинге и таблицах.",
+        "release_notes_en": "v1.5.7: Fixed drop_threshold_pct NameError and added automatic WBLink.ozon_sku product links (https://www.ozon.ru/product/{ozon_sku}, first by default with switcher) plus built-in Ozon parser card previews in Products, Our Monitor, and tables.",
     }
     Path("latest.json").write_text(
         json.dumps(new_manifest, ensure_ascii=False, indent=2) + "\n",

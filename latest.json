@@ -1,8 +1,8 @@
 {
-  "version": "1.5.5",
+  "version": "1.5.6",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "ea47a1a77a226bbd2f53794e23159a8af464035001a415bfe137825cff4b5bcc",
-  "release_notes": "v1.5.5: Added exact WBLink multi-card grouping by 20BAR SKU, live ozon.ru buyer & Ozon Card price comparison vs Product.price and recent Sale orders with automatic price-drop flagging, plus Ozon catalog search lookup.",
-  "release_notes_ru": "v1.5.5: Точное связывание карточек через WBLink с группировкой по SKU 20BAR, сравнение живой цены витрины Ozon и последних заказов Sale против Product.price с флагами снижения цены, а также поиск по каталогу Ozon.",
-  "release_notes_en": "v1.5.5: Exact WBLink multi-card SKU grouping, side-by-side live ozon.ru & Sale vs Product.price comparison with automatic drop flags, and unified WBLink + Ozon catalog search."
+  "sha256": "6834c7116e25a7c97644249c087e366dc784f77a0f6d5f46fb3ae43c87ce9aa6",
+  "release_notes": "v1.5.6: Fixed drop_threshold_pct NameError in Products search and added automatic WBLink.ozon_sku -> https://www.ozon.ru/product/{ozon_sku} card URLs (first by default with SKU switcher) plus built-in Ozon parser previews across Products, Our Monitor, and tables.",
+  "release_notes_ru": "v1.5.6: Исправлена ошибка drop_threshold_pct и добавлена автоматическая генерация ссылок https://www.ozon.ru/product/{ozon_sku} по колонке WBLink.ozon_sku (первая по умолчанию с выбором другой) и превью карточек через встроенный парсер в Товарах, Нашем мониторинге и таблицах.",
+  "release_notes_en": "v1.5.6: Fixed drop_threshold_pct NameError and added automatic WBLink.ozon_sku product links (https://www.ozon.ru/product/{ozon_sku}, first by default with switcher) plus built-in Ozon parser card previews in Products, Our Monitor, and tables."
 }

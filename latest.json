@@ -1,8 +1,8 @@
 {
-  "version": "1.5.6",
-  "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "6834c7116e25a7c97644249c087e366dc784f77a0f6d5f46fb3ae43c87ce9aa6",
-  "release_notes": "v1.5.6: Fixed drop_threshold_pct NameError in Products search and added automatic WBLink.ozon_sku -> https://www.ozon.ru/product/{ozon_sku} card URLs (first by default with SKU switcher) plus built-in Ozon parser previews across Products, Our Monitor, and tables.",
-  "release_notes_ru": "v1.5.6: Исправлена ошибка drop_threshold_pct и добавлена автоматическая генерация ссылок https://www.ozon.ru/product/{ozon_sku} по колонке WBLink.ozon_sku (первая по умолчанию с выбором другой) и превью карточек через встроенный парсер в Товарах, Нашем мониторинге и таблицах.",
-  "release_notes_en": "v1.5.6: Fixed drop_threshold_pct NameError and added automatic WBLink.ozon_sku product links (https://www.ozon.ru/product/{ozon_sku}, first by default with switcher) plus built-in Ozon parser card previews in Products, Our Monitor, and tables."
+  "version": "1.5.7",
+  "download_url": "https://github.com/Tim4ik246/20bar-ozon-monitor-updates/releases/download/v1.5.7-test.1/20BAR_Ozon_Monitor_Update.zip",
+  "sha256": "7676fb1c2c6b887ba47a7e21e74da9af6de9de04e99b0af84e658edb10b9f293",
+  "release_notes": "v1.5.7: Improves live Ozon card price retrieval with HTML/JSON-LD fallback, clearer blocked/error/price-not-found statuses, and WBLink.ozon_sku card URL handling. Test release; real Ozon retrieval is not yet confirmed.",
+  "release_notes_ru": "v1.5.7: Улучшено получение актуальной цены карточки Ozon: резервный разбор HTML/JSON-LD и отдельные статусы блокировки, ошибки и отсутствующей цены; обработка ссылок по WBLink.ozon_sku. Тестовый выпуск; получение данных с Ozon в реальных условиях ещё не подтверждено.",
+  "release_notes_en": "v1.5.7: Improves live Ozon card price retrieval with HTML/JSON-LD fallback, clearer blocked/error/price-not-found statuses, and WBLink.ozon_sku card URL handling. Test release; real Ozon retrieval is not yet confirmed."
 }

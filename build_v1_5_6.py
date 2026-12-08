@@ -1552,21 +1552,25 @@ def fetch_ozon_public_card(sku_or_url: str) -> dict:
     if result["live_status"] not in ("blocked", "invalid") and not result["current_price"]:
         try:
             req_html = urllib.request.Request(ozon_url, headers=headers)
-            with urllib.request.urlopen(req_html, timeout=8) as resp_h:
+            with urllib.request.urlopen(req_html, timeout=12) as resp_h:
                 page_html = resp_h.read().decode("utf-8", errors="replace")
-            m_title = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']', page_html, re.I)
-            if m_title:
-                result["title"] = html.unescape(m_title.group(1)).strip()
-            m_img = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']', page_html, re.I)
-            if m_img:
-                result["image_url"] = html.unescape(m_img.group(1)).strip()
-            m_price = re.search(r'<meta[^>]+property=["\']product:price:amount["\'][^>]+content=["\']([^"\']+)["\']', page_html, re.I)
-            if m_price:
-                result["current_price"] = _clean_price_number(m_price.group(1))
-        except urllib.error.HTTPError as exc:
-            result["live_status"] = "blocked" if exc.code in (403, 429) else "error"
-            result["error"] = f"HTTP {exc.code}"
-            # Ozon's public JSON-LD often carries offers.price even when widgetStates does not.
+
+            # Extract metadata independently: a title may exist even when price is absent.
+            meta_patterns = {
+                "title": r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']',
+                "image_url": r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+                "current_price": r'<meta[^>]+property=["\']product:price:amount["\'][^>]+content=["\']([^"\']+)["\']',
+            }
+            for target, pattern in meta_patterns.items():
+                match = re.search(pattern, page_html, re.I)
+                if match:
+                    value = html.unescape(match.group(1)).strip()
+                    if target == "current_price":
+                        result[target] = _clean_price_number(value) or result[target]
+                    elif not result[target]:
+                        result[target] = value
+
+            # Read public JSON-LD Product/Offer price data if present.
             for script_match in re.finditer(r'<script\b[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', page_html, re.I | re.S):
                 try:
                     ld_obj = json.loads(html.unescape(script_match.group(1)).strip())
@@ -1577,6 +1581,9 @@ def fetch_ozon_public_card(sku_or_url: str) -> dict:
                 for offer in (offer_items if isinstance(offer_items, list) else [offer_items]):
                     if isinstance(offer, dict) and not result["current_price"]:
                         result["current_price"] = _clean_price_number(offer.get("price"))
+        except urllib.error.HTTPError as exc:
+            result["live_status"] = "blocked" if exc.code in (403, 429) else "error"
+            result["error"] = f"HTTP {exc.code}"
         except Exception as exc:
             if not result["current_price"]:
                 result["live_status"] = "error"

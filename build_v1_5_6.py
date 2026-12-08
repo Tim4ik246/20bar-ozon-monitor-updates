@@ -3520,6 +3520,12 @@ st.caption(tr(
 APP_VERSION = "{NEW_VERSION}"
 APP_DIR = Path(__file__).resolve().parent
 SIDEBAR_BRAND_HTML = {SIDEBAR_BRAND_SVG!r}'''
+    if old_lang_and_banner not in app:
+        print("DIAGNOSTIC: source header around APP_VERSION:")
+        version_pos = app.find('APP_VERSION =')
+        print(repr(app[max(0, version_pos - 700):version_pos + 1400]))
+        print("DIAGNOSTIC: language selector occurrences:", app.count("language_choice"))
+        print("DIAGNOSTIC: dashboard title occurrences:", app.count("Бизнес-панель"))
     app = replace_once(app, old_lang_and_banner, new_lang_and_banner, "replace old top banner with clean page header system")
 
     # 5) Support both pre-login sidebar expander and Settings card inside render_update_controls

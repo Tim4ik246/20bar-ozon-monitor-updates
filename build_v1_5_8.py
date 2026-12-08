@@ -3408,6 +3408,151 @@ if nav_page == "settings":
 
 
 
+
+COMPETITOR_TRACKER_PAGE = r'''
+    elif nav_page == "competitor_parser":
+        render_page_header(
+            tr("Ozon Competitor Tracker", "Ozon Competitor Tracker"),
+            tr(
+                "Добавляйте публичные карточки Ozon, вручную проверяйте цены и сохраняйте историю отдельно от рабочей базы 20BAR.",
+                "Track public Ozon product cards, check prices manually, and keep price history separate from the 20BAR operational database.",
+            ),
+        )
+        _ct_initialize()
+
+        with st.container(border=True):
+            st.subheader(tr("Добавить карточку и проверить цену", "Add a product card and check its price"))
+            with st.form("ct_add_product_form", clear_on_submit=False):
+                ct_url_input = st.text_input(
+                    tr("Ссылка Ozon или числовой SKU", "Ozon product URL or numeric SKU"),
+                    placeholder="https://www.ozon.ru/product/123456789/",
+                    key="ct_product_url_input",
+                )
+                ct_submit = st.form_submit_button(
+                    tr("Проверить и сохранить", "Check and save"),
+                    type="primary",
+                    width="stretch",
+                )
+
+            if ct_submit:
+                ct_sku = _ct_normalize_sku(ct_url_input)
+                if not ct_sku:
+                    st.error(tr(
+                        "Укажи числовой SKU или HTTPS-ссылку на карточку именно ozon.ru.",
+                        "Enter a numeric SKU or an HTTPS product-card URL on ozon.ru.",
+                    ))
+                else:
+                    with st.spinner(tr("Проверяем публичную карточку Ozon…", "Checking the public Ozon product page…")):
+                        ct_result = fetch_ozon_public_card(ct_sku)
+                    if _ct_save_observation(ct_result):
+                        st.success(tr(
+                            f"Цена сохранена в историю для SKU {ct_sku}.",
+                            f"Price observation saved for SKU {ct_sku}.",
+                        ))
+                    else:
+                        ct_error = str(ct_result.get("error") or "")
+                        st.warning(tr(
+                            "Надёжная цена не получена. Новая запись в историю не добавлена. "
+                            + (f"Причина: {ct_error}" if ct_error else "Проверь статус карточки и попробуй позже."),
+                            "No reliable price was obtained. No history record was added. "
+                            + (f"Reason: {ct_error}" if ct_error else "Check the card status and try again later."),
+                        ))
+
+        ct_products = _ct_list_products()
+        ct_total = len(ct_products)
+        ct_with_price = sum(
+            1 for item in ct_products
+            if item.get("current_price") is not None or item.get("card_price") is not None
+        )
+        k1, k2, k3 = st.columns(3)
+        k1.metric(tr("Отслеживаемых карточек", "Tracked cards"), f"{ct_total}")
+        k2.metric(tr("Карточек с ценой", "Cards with a price"), f"{ct_with_price}")
+        k3.metric(tr("Хранилище", "Storage"), "SQLite · Local")
+
+        if ct_products:
+            ct_table = pd.DataFrame(ct_products)
+            ct_display = ct_table[[
+                "sku", "title", "current_price", "card_price",
+                "original_price", "availability", "collected_at",
+            ]].copy()
+            ct_display = ct_display.rename(columns={
+                "sku": tr("Ozon SKU", "Ozon SKU"),
+                "title": tr("Товар", "Product"),
+                "current_price": tr("Цена витрины, ₽", "Buyer price, ₽"),
+                "card_price": tr("Цена Ozon Карты, ₽", "Ozon Card price, ₽"),
+                "original_price": tr("Старая цена, ₽", "Original price, ₽"),
+                "availability": tr("Наличие", "Availability"),
+                "collected_at": tr("Последняя проверка", "Last checked"),
+            })
+            st.subheader(tr("Отслеживаемые товары", "Tracked products"))
+            st.dataframe(ct_display, width="stretch", hide_index=True)
+
+            ct_labels = {
+                item["sku"]: f'{item["sku"]} — {item.get("title") or item["sku"]}'
+                for item in ct_products
+            }
+            ct_selected = st.selectbox(
+                tr("История цены товара", "Product price history"),
+                options=[item["sku"] for item in ct_products],
+                format_func=lambda sku: ct_labels.get(sku, sku),
+                key="ct_history_sku",
+            )
+            ct_history = _ct_list_history(ct_selected)
+            if ct_history:
+                ct_hist_df = pd.DataFrame(ct_history)
+                ct_hist_df["collected_at"] = pd.to_datetime(
+                    ct_hist_df["collected_at"], errors="coerce"
+                )
+                ct_hist_df["current_price"] = pd.to_numeric(
+                    ct_hist_df["current_price"], errors="coerce"
+                )
+                ct_hist_df["card_price"] = pd.to_numeric(
+                    ct_hist_df["card_price"], errors="coerce"
+                )
+                ct_fig = go.Figure()
+                ct_regular = ct_hist_df.dropna(subset=["current_price"])
+                if not ct_regular.empty:
+                    ct_fig.add_trace(go.Scatter(
+                        x=ct_regular["collected_at"],
+                        y=ct_regular["current_price"],
+                        mode="lines+markers",
+                        name=tr("Цена витрины", "Buyer price"),
+                    ))
+                ct_card = ct_hist_df.dropna(subset=["card_price"])
+                if not ct_card.empty:
+                    ct_fig.add_trace(go.Scatter(
+                        x=ct_card["collected_at"],
+                        y=ct_card["card_price"],
+                        mode="lines+markers",
+                        name=tr("Цена Ozon Карты", "Ozon Card price"),
+                    ))
+                ct_fig.update_layout(
+                    height=330,
+                    hovermode="x unified",
+                    margin=dict(l=15, r=20, t=25, b=15),
+                    xaxis=dict(title=tr("Дата проверки", "Check date")),
+                    yaxis=dict(title=tr("Цена, ₽", "Price, ₽")),
+                )
+                apply_20bar_chart_theme(ct_fig)
+                st.plotly_chart(
+                    ct_fig,
+                    width="stretch",
+                    theme=None,
+                    config={"displaylogo": False, "responsive": True, "locale": LANGUAGE},
+                )
+        else:
+            st.info(tr(
+                "Пока нет сохранённых карточек. Добавь первую ссылку Ozon выше.",
+                "No cards have been saved yet. Add your first Ozon product URL above.",
+            ))
+
+        st.caption(tr(
+            "Проверка запускается вручную. История хранится в профиле Windows (LocalAppData), отдельно от MySQL 20BAR. Если Ozon ограничивает доступ или цена не найдена, запись не создаётся.",
+            "Checks are manual. History is stored in the Windows user profile (LocalAppData), separate from 20BAR MySQL. If Ozon restricts access or no reliable price is found, no observation is saved.",
+        ))
+'''
+
+
 COMPETITOR_TRACKER_SQLITE_HELPERS = r'''
 # ----------------------------- Local Competitor Tracker storage -----------------------------
 def _ct_database_path() -> str:

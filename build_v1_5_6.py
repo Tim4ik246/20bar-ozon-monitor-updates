@@ -3508,7 +3508,7 @@ st.sidebar.selectbox(
 )
 LANGUAGE = st.session_state.get("language_choice", "ru")
 
-APP_VERSION = "{NEW_VERSION}"
+APP_VERSION = "1.5.7"
 APP_DIR = Path(__file__).resolve().parent
 
 st.title("📊 20BAR · " + tr("Бизнес-панель", "Business Dashboard"))

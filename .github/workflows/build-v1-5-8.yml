@@ -7,6 +7,7 @@ on:
     paths:
       - "build_v1_5_8.py"
       - ".github/workflows/build-v1-5-8.yml"
+      - "tests/test_competitor_tracker_ui_storage.py"
 
 permissions:
   contents: write
@@ -25,6 +26,9 @@ jobs:
 
       - name: Build v1.5.8 from the published v1.5.0 package
         run: python build_v1_5_8.py
+
+      - name: Test local Competitor Tracker SQLite storage
+        run: python tests/test_competitor_tracker_ui_storage.py 20BAR_Ozon_Monitor_Update.zip
 
       - name: Validate release package and manifest
         run: |

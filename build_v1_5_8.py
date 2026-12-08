@@ -3635,7 +3635,7 @@ def _ct_save_observation(product: dict) -> bool:
     current = _clean_price_number(product.get("current_price"))
     card = _clean_price_number(product.get("ozon_card_price"))
     original = _clean_price_number(product.get("old_price"))
-    if not any(value is not None and value > 0 for value in (current, card, original)):
+    if not any(value is not None and value > 0 for value in (current, card)):
         return False
 
     now = datetime.now().isoformat(timespec="seconds")

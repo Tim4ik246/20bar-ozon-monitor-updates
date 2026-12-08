@@ -4389,7 +4389,7 @@ def main() -> None:
         "sha256": sha256,
         "release_notes": "v1.5.7: Improves live Ozon card price retrieval with HTML/JSON-LD fallback, clearer blocked/error/price-not-found statuses, and WBLink.ozon_sku card URL handling. Real Ozon retrieval still requires verification on Windows.",
         "release_notes_ru": "v1.5.7: Улучшено получение цены карточки Ozon: резервный разбор HTML/JSON-LD и отдельные статусы блокировки, ошибки и отсутствующей цены; обработка ссылок WBLink.ozon_sku. Реальную работу с Ozon ещё нужно проверить на Windows.",
-        "release_notes_en": "v1.5.7: Fixed drop_threshold_pct NameError and added automatic WBLink.ozon_sku product links (https://www.ozon.ru/product/{ozon_sku}, first by default with switcher) plus built-in Ozon parser card previews in Products, Our Monitor, and tables.",
+        "release_notes_en": "v1.5.7: Improves live Ozon card price retrieval with HTML/JSON-LD fallback, clearer blocked/error/price-not-found statuses, and WBLink.ozon_sku card URL handling. Real Ozon retrieval still requires verification on Windows.",
     }
     Path("latest.json").write_text(
         json.dumps(new_manifest, ensure_ascii=False, indent=2) + "\n",

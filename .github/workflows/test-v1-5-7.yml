@@ -1,6 +1,7 @@
 name: Build 20BAR v1.5.7 WBLink ozon_sku Links & Parser Preview
 
 on:
+  workflow_dispatch:
   push:
     branches: [fix/ozon-live-price-parser-v1-5-7]
     paths:

@@ -3621,7 +3621,7 @@ def _ct_normalize_sku(value: str) -> str | None:
     ):
         return None
     segment = parsed.path.rstrip("/").split("/")[-1]
-    match = re.search(r"(\\d{5,16})$", segment)
+    match = re.search(r"(\d{5,16})$", segment)
     return match.group(1) if match else None
 
 

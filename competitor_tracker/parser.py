@@ -106,7 +106,7 @@ def _parse_price(value: Any) -> Decimal | None:
 
 
 def _jsonld_price(html: str) -> Decimal | None:
-    pattern = r'<script[^>]*type=["\\']application/ld\+json["\\'][^>]*>(.*?)</script>'
+    pattern = r"<script[^>]*type=[\"']application/ld\+json[\"'][^>]*>(.*?)</script>"
     for raw_json in re.findall(pattern, html or "", flags=re.IGNORECASE | re.DOTALL):
         try:
             payload = json.loads(raw_json.strip())

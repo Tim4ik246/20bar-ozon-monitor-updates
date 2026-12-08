@@ -4698,9 +4698,9 @@ def main() -> None:
         "version": NEW_VERSION,
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
-        "release_notes": "v1.5.8: Improves live Ozon card price retrieval with HTML/JSON-LD fallback, clearer blocked/error/price-not-found statuses, and WBLink.ozon_sku card URL handling. Real Ozon retrieval still requires verification on Windows.",
-        "release_notes_ru": "v1.5.8: Улучшено получение цены карточки Ozon: резервный разбор HTML/JSON-LD и отдельные статусы блокировки, ошибки и отсутствующей цены; обработка ссылок WBLink.ozon_sku. Реальную работу с Ozon ещё нужно проверить на Windows.",
-        "release_notes_en": "v1.5.8: Improves live Ozon card price retrieval with HTML/JSON-LD fallback, clearer blocked/error/price-not-found statuses, and WBLink.ozon_sku card URL handling. Real Ozon retrieval still requires verification on Windows.",
+        "release_notes": "v1.5.8: Adds a manual Ozon Competitor Tracker page with isolated local SQLite price history; retains WBLink lookup and live Ozon buyer/Ozon Card price checks. Ozon access restrictions are respected; no automatic polling or bypass is included.",
+        "release_notes_ru": "v1.5.8: Добавлена страница ручного мониторинга конкурентов Ozon с отдельной локальной историей цен SQLite; сохранены поиск WBLink и проверка цены витрины/Ozon Карты. Ограничения Ozon соблюдаются; фонового сбора и обхода блокировок нет.",
+        "release_notes_en": "v1.5.8: Adds a manual Ozon Competitor Tracker page with isolated local SQLite price history; retains WBLink lookup and live Ozon buyer/Ozon Card price checks. Ozon access restrictions are respected; no automatic polling or bypass is included.",
     }
     Path("latest.json").write_text(
         json.dumps(new_manifest, ensure_ascii=False, indent=2) + "\n",

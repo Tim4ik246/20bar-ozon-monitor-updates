@@ -1,6 +1,7 @@
 name: Build 20BAR v1.5.8 WBLink ozon_sku Links & Ozon Live Price Parser
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, feature/competitor-tracker-stage-2]
     paths:

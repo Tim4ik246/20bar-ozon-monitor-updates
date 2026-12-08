@@ -4,7 +4,7 @@ on:
   push:
     branches: [fix/ozon-live-price-parser-v1-5-7]
     paths:
-      - ".github/workflows/build-v1-5-7.yml"
+      - ".github/workflows/test-v1-5-7.yml"
       - "build_v1_5_6.py"
 
 permissions:

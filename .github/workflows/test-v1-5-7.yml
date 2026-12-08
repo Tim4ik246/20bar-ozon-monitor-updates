@@ -132,3 +132,27 @@ jobs:
           path: 20BAR_Ozon_Monitor_Update.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Download the verified package for the test release
+        uses: actions/download-artifact@v4
+        with:
+          name: 20BAR-Ozon-Monitor-v1.5.7
+          path: release-package
+
+      - name: Publish v1.5.7 test prerelease (stable update channel remains unchanged)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.5.7-test.1
+          name: 20BAR Ozon Monitor v1.5.7 — Test 1
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          draft: false
+          generate_release_notes: false
+          body: |
+            **Testing release — not the stable update.**
+
+            This package is provided for a real Windows/Ozon parser test.
+            The stable `main` branch and `latest.json` update channel are unchanged.
+
+            Please back up the existing 20BAR folder and database configuration before testing.
+          files: release-package/20BAR_Ozon_Monitor_Update.zip

@@ -140,6 +140,43 @@ jobs:
           name: 20BAR-Ozon-Monitor-v1.5.7
           path: release-package
 
+      - name: Check out main for the in-app update package
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-branch
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Python package and manifest to main update channel
+        run: |
+          cp release-package/20BAR_Ozon_Monitor_Update.zip main-branch/20BAR_Ozon_Monitor_Update.zip
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path("main-branch")
+          archive = root / "20BAR_Ozon_Monitor_Update.zip"
+          manifest_path = root / "latest.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          manifest.update({
+              "version": "1.5.7",
+              "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
+              "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+              "release_notes": "v1.5.7: Improves live Ozon card price retrieval with HTML/JSON-LD fallback, clearer blocked/error/price-not-found statuses, and WBLink.ozon_sku card URL handling. Test release; real Ozon retrieval is not yet confirmed.",
+              "release_notes_ru": "v1.5.7: Улучшено получение актуальной цены карточки Ozon: резервный разбор HTML/JSON-LD и отдельные статусы блокировки, ошибки и отсутствующей цены; обработка ссылок по WBLink.ozon_sku. Тестовый выпуск; получение данных с Ozon в реальных условиях ещё не подтверждено.",
+              "release_notes_en": "v1.5.7: Improves live Ozon card price retrieval with HTML/JSON-LD fallback, clearer blocked/error/price-not-found statuses, and WBLink.ozon_sku card URL handling. Test release; real Ozon retrieval is not yet confirmed."
+          })
+          manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          print("Published update ZIP SHA-256:", manifest["sha256"])
+          PY
+          cd main-branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 20BAR_Ozon_Monitor_Update.zip latest.json
+          git commit -m "Publish 20BAR v1.5.7 in-app update"
+          git push origin main
+
       - name: Publish v1.5.7 test prerelease (stable update channel remains unchanged)
         uses: softprops/action-gh-release@v2
         with:

@@ -1,0 +1,134 @@
+name: Build 20BAR v1.5.7 WBLink ozon_sku Links & Parser Preview
+
+on:
+  push:
+    branches: [fix/ozon-live-price-parser-v1-5-7]
+    paths:
+      - ".github/workflows/build-v1-5-7.yml"
+      - "build_v1_5_6.py"
+
+permissions:
+  contents: write
+
+jobs:
+  build-update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out update repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build v1.5.7 from the published v1.5.0 package
+        run: python build_v1_5_6.py
+
+      - name: Validate release package and manifest
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("20BAR_Ozon_Monitor_Update.zip")
+          manifest = json.loads(Path("latest.json").read_text(encoding="utf-8"))
+          assert manifest["version"] == "1.5.7"
+          assert hashlib.sha256(archive.read_bytes()).hexdigest() == manifest["sha256"]
+
+          required = {
+              "app.py",
+              "update_utils.py",
+              "requirements.txt",
+              "Run_20BAR.bat",
+              "Update_20BAR.ps1",
+          }
+          with zipfile.ZipFile(archive) as z:
+              assert set(z.namelist()) == required
+              assert z.testzip() is None
+              app = z.read("app.py").decode("utf-8")
+              updater = z.read("Update_20BAR.ps1").decode("utf-8-sig")
+              compile(app, "app.py", "exec")
+              assert 'APP_VERSION = "1.5.7"' in app
+
+              # Light theme enforcement, non-overlapping header padding, WBLink + Ozon lookup & price-drop flags
+              assert "ensure_light_theme_config(" in app
+              assert "padding-top: 3.75rem !important;" in app
+              assert "build_ozon_product_url(" in app
+              assert "load_wblink_ozon_index(" in app
+              assert "render_internal_sku_ozon_panel(" in app
+              assert "our_wb_ozon_index = load_wblink_ozon_index(" in app
+              assert "merge_ozon_cards(\n                    raw_cards, live_cards, comp_products, drop_flag_pct" in app
+              assert "comp_products, drop_threshold_pct" not in app
+              assert "lookup_wblink_and_mysql_cards(" in app
+              assert "fetch_ozon_public_card(" in app
+              assert "fetch_ozon_public_search(" in app
+              assert "compute_price_drop_flags(" in app
+              assert "compute_latest_sale_price_map(" in app
+              assert "render_ozon_card_html(" in app
+              assert 'key="comp_ozon_card_lookup_input"' in app
+              assert 'key="comp_ozon_search_toggle"' in app
+              assert 'key="comp_ozon_only_drops_toggle"' in app
+              assert 'key="comp_price_drop_flag_pct"' in app
+              assert "stBaseButton-primary" in app
+              assert "stBaseButton-secondary" in app
+              assert app.count("st.plotly_chart(") == 7, f"Expected 7 charts, got {app.count('st.plotly_chart(')}"
+              assert app.count("theme=None") == 7, f"Expected 7 theme=None charts, got {app.count('theme=None')}"
+
+              # Full 9-item preview navigation & Home entry cards preserved
+              expected_pages = (
+                  "home",
+                  "our_monitor",
+                  "competitor_overview",
+                  "competitor_products",
+                  "competitor_price_history",
+                  "competitor_sales_stock",
+                  "competitor_alerts",
+                  "competitor_parser",
+                  "settings",
+              )
+              for page_id in expected_pages:
+                  assert f'"{page_id}"' in app, f"Missing page {page_id}"
+              assert 'key=f"nav_button_{page}"' in app
+              assert 'key="nav_button_settings"' in app
+              for key in ("home_open_our_monitor", "home_open_competitor_monitor"):
+                  assert f'key="{key}"' in app, f"Missing {key}"
+              assert "render_main_navigation(" in app
+              assert 'st.session_state["nav_page"] = "home"' in app
+
+              # Login/connection screen, Settings page, and updater preserved
+              assert "render_connection_setup(saved_cfg)" in app
+              assert 'tr("Проверить и сохранить подключение", "Test and save connection")' in app
+              assert 'key="sales_source_choice"' in app
+              assert "render_update_controls(" in app
+
+              # All 1.4.4 persistent settings, 1.4.3 stock filter, and 1.3.8 home dialogs must remain
+              for key in (
+                  "setting_chart_period_days", "setting_min_previous_sales",
+                  "setting_minimum_stock_level", "setting_min_drop_pct",
+                  "setting_only_in_stock", "setting_low_stock_days_to_exclude",
+                  "detail_product_search", "show_average_sale_price", "pricing_product_search",
+                  "reset_detailed_monitoring_button", "reset_product_detail_button",
+                  "reset_pricing_settings_button", "reset_sales_source_button",
+              ):
+                  assert f'key="{key}"' in app, f"Missing key: {key}"
+              assert "load_candidate_stock_history" in app
+              assert "count_low_stock_days" in app
+              assert "show_home_metric_detail" in app
+
+              # Updater integrity check
+              assert "Updater readiness marker written after staging verification" in updater
+              assert "Out-File -LiteralPath $logPath -Append -Encoding UTF8" not in updater
+
+          print("Validated v1.5.7 release update:", manifest["sha256"])
+          PY
+
+      - name: Upload the update ZIP for verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: 20BAR-Ozon-Monitor-v1.5.7
+          path: 20BAR_Ozon_Monitor_Update.zip
+          if-no-files-found: error
+          retention-days: 30

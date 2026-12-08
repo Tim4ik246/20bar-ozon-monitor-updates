@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "build_v1_5_7.py"
+      - ".github/workflows/build-v1-5-7.yml"
 
 permissions:
   contents: write

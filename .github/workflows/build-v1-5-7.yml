@@ -144,3 +144,4 @@ jobs:
           path: 20BAR_Ozon_Monitor_Update.zip
           if-no-files-found: error
           retention-days: 30
+

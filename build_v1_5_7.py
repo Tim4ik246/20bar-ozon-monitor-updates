@@ -4387,8 +4387,8 @@ def main() -> None:
         "version": NEW_VERSION,
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
-        "release_notes": "v1.5.7: Fixed drop_threshold_pct NameError in Products search and added automatic WBLink.ozon_sku -> https://www.ozon.ru/product/{ozon_sku} card URLs (first by default with SKU switcher) plus built-in Ozon parser previews across Products, Our Monitor, and tables.",
-        "release_notes_ru": "v1.5.7: Исправлена ошибка drop_threshold_pct и добавлена автоматическая генерация ссылок https://www.ozon.ru/product/{ozon_sku} по колонке WBLink.ozon_sku (первая по умолчанию с выбором другой) и превью карточек через встроенный парсер в Товарах, Нашем мониторинге и таблицах.",
+        "release_notes": "v1.5.7: Improves live Ozon card price retrieval with HTML/JSON-LD fallback, clearer blocked/error/price-not-found statuses, and WBLink.ozon_sku card URL handling. Real Ozon retrieval still requires verification on Windows.",
+        "release_notes_ru": "v1.5.7: Улучшено получение цены карточки Ozon: резервный разбор HTML/JSON-LD и отдельные статусы блокировки, ошибки и отсутствующей цены; обработка ссылок WBLink.ozon_sku. Реальную работу с Ozon ещё нужно проверить на Windows.",
         "release_notes_en": "v1.5.7: Fixed drop_threshold_pct NameError and added automatic WBLink.ozon_sku product links (https://www.ozon.ru/product/{ozon_sku}, first by default with switcher) plus built-in Ozon parser card previews in Products, Our Monitor, and tables.",
     }
     Path("latest.json").write_text(

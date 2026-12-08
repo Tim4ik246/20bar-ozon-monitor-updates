@@ -3458,7 +3458,7 @@ def _ct_initialize() -> None:
 def _ct_normalize_sku(value: str) -> str | None:
     """Accept only a numeric SKU or an HTTPS product URL on the official Ozon host."""
     raw = str(value or "").strip()
-    if re.fullmatch(r"\\d{5,16}", raw):
+    if re.fullmatch(r"\d{5,16}", raw):
         return raw
     try:
         parsed = urllib.parse.urlsplit(raw)
@@ -3483,7 +3483,7 @@ def _ct_normalize_sku(value: str) -> str | None:
 def _ct_save_observation(product: dict) -> bool:
     """Persist only successful observations containing at least one valid price."""
     sku = str(product.get("ozon_sku") or "").strip()
-    if not re.fullmatch(r"\\d{5,16}", sku):
+    if not re.fullmatch(r"\d{5,16}", sku):
         return False
     if str(product.get("live_status") or "").lower() != "ok":
         return False
@@ -4488,7 +4488,7 @@ def patch_v1_5_8(app: str) -> str:
         "Competitor Tracker local SQLite helpers",
     )
     start = app.index('    elif nav_page == "competitor_parser":')
-    end = app.index("\\n    st.stop()\\n", start)
+    end = app.index("\n    st.stop()\n", start)
     app = app[:start] + COMPETITOR_TRACKER_PAGE + app[end:]
     compile(app, "app.py", "exec")
     return app

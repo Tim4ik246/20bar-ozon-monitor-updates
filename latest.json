@@ -1,8 +1,8 @@
 {
-  "version": "1.5.11",
-  "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "667b696d24cca760944ff55d18a82fa1fbfa93c8a7080db36f82049fd9d1522b",
-  "release_notes": "v1.5.11: Fixes same-site Ozon HTTP 307 redirects by upgrading ozon.ru / www.ozon.ru redirect targets to HTTPS. Rejects off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot restrictions. Preserves all v1.5.10 features, including the manual Competitor Tracker and isolated local SQLite price history.",
-  "release_notes_ru": "v1.5.11: Исправлена обработка HTTP 307 при переходе между страницами Ozon: редиректы на ozon.ru / www.ozon.ru переводятся на HTTPS. Внешние и небезопасные редиректы отклоняются. Обход антибот-защиты не выполняется. Все функции v1.5.10 сохранены, включая ручной мониторинг конкурентов и отдельную локальную историю SQLite.",
-  "release_notes_en": "v1.5.11: Upgrades same-site Ozon HTTP 307 redirect targets to HTTPS, rejects off-site/unsafe redirects, and does not bypass anti-bot restrictions. Preserves all v1.5.10 features."
+  "version": "1.5.10",
+  "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/680997ed25a8d8ca40d94606ddeceb15ebc57f58/20BAR_Ozon_Monitor_Update.zip",
+  "sha256": "df2df0fd8cc0c4c1e85e4e7d811a7ece07d6fb8daaf4ed54aea2eeba22137df9",
+  "release_notes": "Rollback: temporarily restored the verified v1.5.10 package while the v1.5.11 installer/restart issue is investigated. All v1.5.10 features, including the manual Competitor Tracker and isolated local SQLite price history, are retained.",
+  "release_notes_ru": "Откат: временно восстановлен проверенный пакет v1.5.10 на время проверки проблемы установки и перезапуска v1.5.11. Сохранены все функции v1.5.10, включая ручной мониторинг конкурентов и отдельную локальную историю SQLite.",
+  "release_notes_en": "Rollback: temporarily restored the verified v1.5.10 package while the v1.5.11 installation/restart issue is investigated. All v1.5.10 features are retained."
 }

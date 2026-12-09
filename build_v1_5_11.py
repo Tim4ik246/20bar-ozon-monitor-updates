@@ -103,6 +103,20 @@ def main() -> None:
         members = {name: src.read(name) for name in FILES}
 
     app = members["app.py"].decode("utf-8")
+
+    # The update manifest version is not the version displayed by the app.
+    # Patch the application constant explicitly and fail closed if the source
+    # version is unexpected or appears more than once.
+    version_anchor = 'APP_VERSION = "1.5.10"'
+    if app.count(version_anchor) != 1:
+        raise SystemExit(
+            "Expected exactly one APP_VERSION = 1.5.10 in the pinned source; "
+            f"found {app.count(version_anchor)}. Refusing to publish."
+        )
+    app = app.replace(version_anchor, 'APP_VERSION = "1.5.11"', 1)
+    if app.count('APP_VERSION = "1.5.11"') != 1:
+        raise SystemExit("Internal application version was not set to 1.5.11.")
+
     old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
     if app.count(old_open) != 1:
         raise SystemExit(
@@ -135,6 +149,10 @@ def main() -> None:
         compile(built_app, "app.py", "exec")
         if "_open_ozon_product_page(req_html, timeout=12)" not in built_app:
             raise SystemExit("HTTPS redirect handler was not wired into the product-page fallback.")
+        if built_app.count('APP_VERSION = "1.5.11"') != 1:
+            raise SystemExit("Built application does not report internal version 1.5.11.")
+        if 'APP_VERSION = "1.5.10"' in built_app:
+            raise SystemExit("Built application still contains the old internal version.")
 
     sha256 = hashlib.sha256(output.read_bytes()).hexdigest()
     manifest = {

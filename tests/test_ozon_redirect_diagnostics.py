@@ -233,11 +233,47 @@ def test_api_response_logs_safe_metadata_only():
         urllib.request.urlopen = original
 
 
+
+
+def test_api_http_error_logs_redacted_location_destination():
+    helpers = load_redirect_helpers()
+    original = urllib.request.urlopen
+    def raise_redirect(request, timeout):
+        raise urllib.error.HTTPError(
+            request.full_url,
+            307,
+            "Temporary Redirect",
+            {"Location": "https://www.ozon.ru/api/entrypoint-api.bx/page/json/v2?private_session=secret"},
+            None,
+        )
+    urllib.request.urlopen = raise_redirect
+    try:
+        request = urllib.request.Request(
+            "https://www.ozon.ru/api/entrypoint-api.bx/page/json/v2?request_token=hidden"
+        )
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            try:
+                helpers["_open_ozon_api_response"](request, timeout=8)
+            except urllib.error.HTTPError as error:
+                assert error.code == 307
+            else:
+                raise AssertionError("Expected HTTP 307 from fake API endpoint")
+        log = output.getvalue()
+        assert "[Ozon API] error status=307" in log
+        assert "location=https://www.ozon.ru/api/entrypoint-api.bx/page/json/v2" in log
+        assert "private_session" not in log and "secret" not in log
+        assert "request_token" not in log and "hidden" not in log
+    finally:
+        urllib.request.urlopen = original
+
+
 if __name__ == "__main__":
     for check in (
         test_response_header_summary_is_allowlisted_and_redacted,
         test_api_payload_summary_does_not_log_payload_values,
         test_api_response_logs_safe_metadata_only,
+        test_api_http_error_logs_redacted_location_destination,
         test_http_307_location_is_upgraded_and_logged_without_query,
         test_identical_self_redirect_stops_immediately_and_logs_safely,
         test_same_https_path_redirect_stops_when_query_changes,

@@ -282,7 +282,7 @@ def test_playwright_price_extraction_is_conservative():
     assert clean("0 ₽") is None
     assert clean("not a price") is None
     assert extract("", None, "1 234 ₽")["current_price"] == 1234
-    assert extract("", None, "1 000 ₽\\n1 500 ₽")["current_price"] is None
+    assert extract("", None, "1 000 ₽\n1 500 ₽")["current_price"] is None
     result = extract("", {"price":"1200","cardPrice":"1100","originalPrice":"1600"}, "")
     assert (result["current_price"], result["ozon_card_price"], result["old_price"]) == (1200,1100,1600)
 

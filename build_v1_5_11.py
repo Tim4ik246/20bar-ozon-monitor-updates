@@ -305,25 +305,25 @@ def main() -> None:
     ct_helper_anchor = "\ndef _ct_database_path() -> str:"
     if app.count(ct_helper_anchor) != 1:
         raise SystemExit("Could not uniquely locate local competitor tracker helpers.")
-    app = app.replace(ct_helper_anchor, "\\n" + MANUAL_TRACKER_HELPER + ct_helper_anchor, 1)
-    app = app.replace("                availability TEXT\\n            );", "                availability TEXT,\\n                source TEXT NOT NULL DEFAULT 'automatic',\\n                source_note TEXT NOT NULL DEFAULT ''\\n            );", 1)
+    app = app.replace(ct_helper_anchor, "\n" + MANUAL_TRACKER_HELPER + ct_helper_anchor, 1)
+    app = app.replace("                availability TEXT\n            );", "                availability TEXT,\n                source TEXT NOT NULL DEFAULT 'automatic',\n                source_note TEXT NOT NULL DEFAULT ''\n            );", 1)
     init_start = app.find("def _ct_initialize() -> None:")
-    init_end = app.find("\\ndef _ct_normalize_sku", init_start)
+    init_end = app.find("\ndef _ct_normalize_sku", init_start)
     if init_start < 0 or init_end < 0:
         raise SystemExit("Could not isolate tracker initialization.")
     init_block = app[init_start:init_end]
     if init_block.count("        connection.commit()") != 1:
         raise SystemExit("Unexpected tracker initialization structure.")
-    init_block = init_block.replace("        connection.commit()", "        _ct_ensure_source_columns(connection)\\n        connection.commit()", 1)
+    init_block = init_block.replace("        connection.commit()", "        _ct_ensure_source_columns(connection)\n        connection.commit()", 1)
     app = app[:init_start] + init_block + app[init_end:]
-    old_insert = """            INSERT INTO price_snapshots\\n                (sku, collected_at, current_price, card_price, original_price, availability)\\n            VALUES (?, ?, ?, ?, ?, ?)\\n        """, (sku, now, current, card, original, availability))"""
-    new_insert = """            INSERT INTO price_snapshots\\n                (sku, collected_at, current_price, card_price, original_price, availability, source, source_note)\\n            VALUES (?, ?, ?, ?, ?, ?, 'automatic', '')\\n        """, (sku, now, current, card, original, availability))"""
+    old_insert = """            INSERT INTO price_snapshots\n                (sku, collected_at, current_price, card_price, original_price, availability)\n            VALUES (?, ?, ?, ?, ?, ?)\n        """, (sku, now, current, card, original, availability))"""
+    new_insert = """            INSERT INTO price_snapshots\n                (sku, collected_at, current_price, card_price, original_price, availability, source, source_note)\n            VALUES (?, ?, ?, ?, ?, ?, 'automatic', '')\n        """, (sku, now, current, card, original, availability))"""
     if app.count(old_insert) != 1:
         raise SystemExit("Could not uniquely locate automatic price insert.")
     app = app.replace(old_insert, new_insert, 1)
-    app = app.replace("s.availability, s.collected_at\\n            FROM tracked_products", "s.availability, s.collected_at, s.source, s.source_note\\n            FROM tracked_products", 1)
-    app = app.replace("SELECT collected_at, current_price, card_price, original_price\\n            FROM price_snapshots", "SELECT collected_at, current_price, card_price, original_price, source, source_note\\n            FROM price_snapshots", 1)
-    manual_ui_anchor = "\\n        ct_products = _ct_list_products()"
+    app = app.replace("s.availability, s.collected_at\n            FROM tracked_products", "s.availability, s.collected_at, s.source, s.source_note\n            FROM tracked_products", 1)
+    app = app.replace("SELECT collected_at, current_price, card_price, original_price\n            FROM price_snapshots", "SELECT collected_at, current_price, card_price, original_price, source, source_note\n            FROM price_snapshots", 1)
+    manual_ui_anchor = "\n        ct_products = _ct_list_products()"
     manual_ui = r''' 
         with st.container(border=True):
             st.subheader(tr("Сохранить цену вручную", "Record a price manually"))
@@ -352,10 +352,10 @@ def main() -> None:
 '''
     if app.count(manual_ui_anchor) != 1:
         raise SystemExit("Could not uniquely locate tracker UI insertion point.")
-    app = app.replace(manual_ui_anchor, "\\n" + manual_ui + manual_ui_anchor, 1)
-    app = app.replace('"availability", "collected_at",\\n            ]].copy()', '"availability", "collected_at", "source",\\n            ]].copy()', 1)
-    app = app.replace('"collected_at": tr("Последняя проверка", "Last checked"),', '"collected_at": tr("Последняя проверка", "Last checked"),\\n                "source": tr("Источник", "Source"),', 1)
-    app = app.replace('                ct_fig = go.Figure()', '                st.dataframe(ct_hist_df[["collected_at", "current_price", "card_price", "source", "source_note"]], width="stretch", hide_index=True)\\n                ct_fig = go.Figure()', 1)
+    app = app.replace(manual_ui_anchor, "\n" + manual_ui + manual_ui_anchor, 1)
+    app = app.replace('"availability", "collected_at",\n            ]].copy()', '"availability", "collected_at", "source",\n            ]].copy()', 1)
+    app = app.replace('"collected_at": tr("Последняя проверка", "Last checked"),', '"collected_at": tr("Последняя проверка", "Last checked"),\n                "source": tr("Источник", "Source"),', 1)
+    app = app.replace('                ct_fig = go.Figure()', '                st.dataframe(ct_hist_df[["collected_at", "current_price", "card_price", "source", "source_note"]], width="stretch", hide_index=True)\n                ct_fig = go.Figure()', 1)
 
     app = app.replace(
         old_open,

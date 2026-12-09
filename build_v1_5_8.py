@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the 20BAR Ozon Monitor v1.5.8 Release Update.
+"""Build the 20BAR Ozon Monitor v1.5.9 Release Update.
 
 Reads the verified v1.5.0 update ZIP from commit 06bdc4014f836f13fdad19ff6ce19d1a7b76d698
 (or a local --base-zip), preserves every existing v1.5.0 feature, MySQL query,
@@ -25,7 +25,7 @@ from pathlib import Path
 REPO = "Tim4ik246/20bar-ozon-monitor-updates"
 BASE_VERSION = "1.5.0"
 BASE_COMMIT = "06bdc4014f836f13fdad19ff6ce19d1a7b76d698"
-NEW_VERSION = "1.5.8"
+NEW_VERSION = "1.5.9"
 FILES = {
     "app.py",
     "update_utils.py",
@@ -4720,9 +4720,9 @@ def main() -> None:
         "version": NEW_VERSION,
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
-        "release_notes": "v1.5.8: Adds a manual Ozon Competitor Tracker page with isolated local SQLite price history; retains WBLink lookup and live Ozon buyer/Ozon Card price checks. Ozon access restrictions are respected; no automatic polling or bypass is included.",
-        "release_notes_ru": "v1.5.8: Добавлена страница ручного мониторинга конкурентов Ozon с отдельной локальной историей цен SQLite; сохранены поиск WBLink и проверка цены витрины/Ozon Карты. Ограничения Ozon соблюдаются; фонового сбора и обхода блокировок нет.",
-        "release_notes_en": "v1.5.8: Adds a manual Ozon Competitor Tracker page with isolated local SQLite price history; retains WBLink lookup and live Ozon buyer/Ozon Card price checks. Ozon access restrictions are respected; no automatic polling or bypass is included.",
+        "release_notes": "v1.5.9: Improves Ozon HTTP 307 diagnostics by identifying whether the redirect occurs during the Ozon API request or HTML fallback and reporting a sanitized redirect target when available. Includes the v1.5.8 manual Competitor Tracker and isolated local SQLite price history. Does not bypass Ozon restrictions.",
+        "release_notes_ru": "v1.5.9: Улучшена диагностика HTTP 307 Ozon: определяется этап перенаправления (запрос API Ozon или HTML-запасной вариант), а при наличии показывается безопасно очищенная цель перенаправления. Включает ручной мониторинг конкурентов и локальную историю SQLite из v1.5.8. Обход ограничений Ozon не выполняется.",
+        "release_notes_en": "v1.5.9: Improves Ozon HTTP 307 diagnostics by identifying whether the redirect occurs during the Ozon API request or HTML fallback and reporting a sanitized redirect target when available. Includes the v1.5.8 manual Competitor Tracker and isolated local SQLite price history. Does not bypass Ozon restrictions.",
     }
     Path("latest.json").write_text(
         json.dumps(new_manifest, ensure_ascii=False, indent=2) + "\n",

@@ -268,8 +268,28 @@ def test_api_http_error_logs_redacted_location_destination():
         urllib.request.urlopen = original
 
 
+
+def test_playwright_price_extraction_is_conservative():
+    builder = ast.parse(Path("build_v1_5_11.py").read_text(encoding="utf-8"))
+    assignment = next(node for node in builder.body if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "PLAYWRIGHT_HELPER" for target in node.targets))
+    source = ast.literal_eval(assignment.value)
+    namespace = {"json": __import__("json"), "re": __import__("re")}
+    exec(compile(source, "generated_ozon_playwright_helpers.py", "exec"), namespace)
+    clean = namespace["_ozon_playwright_clean_price"]
+    extract = namespace["_ozon_playwright_extract"]
+    assert clean("1 234 ₽") == 1234
+    assert clean("0 ₽") is None
+    assert clean("not a price") is None
+    assert extract("", None, "1 234 ₽")["current_price"] == 1234
+    assert extract("", None, "1 000 ₽\\n1 500 ₽")["current_price"] is None
+    result = extract("", {"price":"1200","cardPrice":"1100","originalPrice":"1600"}, "")
+    assert (result["current_price"], result["ozon_card_price"], result["old_price"]) == (1200,1100,1600)
+
+
 if __name__ == "__main__":
     for check in (
+        test_playwright_price_extraction_is_conservative,
         test_response_header_summary_is_allowlisted_and_redacted,
         test_api_payload_summary_does_not_log_payload_values,
         test_api_response_logs_safe_metadata_only,

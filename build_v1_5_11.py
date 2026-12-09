@@ -316,8 +316,18 @@ def main() -> None:
         raise SystemExit("Unexpected tracker initialization structure.")
     init_block = init_block.replace("        connection.commit()", "        _ct_ensure_source_columns(connection)\n        connection.commit()", 1)
     app = app[:init_start] + init_block + app[init_end:]
-    old_insert = """            INSERT INTO price_snapshots\n                (sku, collected_at, current_price, card_price, original_price, availability)\n            VALUES (?, ?, ?, ?, ?, ?)\n        """, (sku, now, current, card, original, availability))"""
-    new_insert = """            INSERT INTO price_snapshots\n                (sku, collected_at, current_price, card_price, original_price, availability, source, source_note)\n            VALUES (?, ?, ?, ?, ?, ?, 'automatic', '')\n        """, (sku, now, current, card, original, availability))"""
+    old_insert = (
+        "            INSERT INTO price_snapshots\n"
+        "                (sku, collected_at, current_price, card_price, original_price, availability)\n"
+        "            VALUES (?, ?, ?, ?, ?, ?)\n"
+        "        \"\"\", (sku, now, current, card, original, availability))"
+    )
+    new_insert = (
+        "            INSERT INTO price_snapshots\n"
+        "                (sku, collected_at, current_price, card_price, original_price, availability, source, source_note)\n"
+        "            VALUES (?, ?, ?, ?, ?, ?, 'automatic', '')\n"
+        "        \"\"\", (sku, now, current, card, original, availability))"
+    )
     if app.count(old_insert) != 1:
         raise SystemExit("Could not uniquely locate automatic price insert.")
     app = app.replace(old_insert, new_insert, 1)

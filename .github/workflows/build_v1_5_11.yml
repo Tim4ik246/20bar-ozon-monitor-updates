@@ -1,0 +1,84 @@
+name: Build 20BAR Ozon Monitor v1.5.11
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "build_v1_5_11.py"
+      - ".github/workflows/build_v1_5_11.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "build_v1_5_11.py"
+      - ".github/workflows/build_v1_5_11.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build v1.5.11 update package and manifest
+        run: python build_v1_5_11.py
+
+      - name: Validate generated update package and manifest
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("20BAR_Ozon_Monitor_Update.zip")
+          manifest = json.loads(Path("latest.json").read_text(encoding="utf-8"))
+          assert archive.is_file()
+          assert manifest["version"] == "1.5.11"
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert manifest["sha256"] == digest
+          with zipfile.ZipFile(archive) as zf:
+              assert zf.testzip() is None
+              assert set(zf.namelist()) == {
+                  "app.py", "update_utils.py", "requirements.txt",
+                  "Run_20BAR.bat", "Update_20BAR.ps1"
+              }
+              app = zf.read("app.py").decode("utf-8")
+              compile(app, "app.py", "exec")
+              assert "_open_ozon_product_page(req_html, timeout=12)" in app
+              assert "class _OzonHttpsRedirectHandler" in app
+          print(f"Validated v1.5.11; SHA-256={digest}")
+          PY
+
+      - name: Publish update ZIP and manifest to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 20BAR_Ozon_Monitor_Update.zip latest.json
+          if git diff --cached --quiet; then
+            echo "Release files are already current."
+          else
+            git commit -m "Publish 20BAR Ozon Monitor v1.5.11 update"
+            git push
+          fi
+
+      - name: Upload generated files for verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: 20BAR-Ozon-Monitor-v1.5.11
+          path: |
+            20BAR_Ozon_Monitor_Update.zip
+            latest.json
+          if-no-files-found: error
+          retention-days: 30

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build the 20BAR Ozon Monitor v1.5.16 response-header diagnostic update from the pinned v1.5.10 package.
+"""Build the 20BAR Ozon Monitor v1.5.16 JSON API diagnostic update from the pinned v1.5.10 package.
 
-This release only changes the public product-page redirect handling:
+This release adds safe diagnostics for the public JSON product-data request and HTML product-page fallback:
 - redirects remain restricted to ozon.ru / www.ozon.ru;
 - HTTP redirects for those hosts are upgraded to HTTPS;
 - non-Ozon hosts, credentials, unexpected ports, and non-HTTP(S) schemes are rejected;
@@ -331,8 +331,9 @@ def main() -> None:
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
         "release_notes": (
-            "v1.5.16: Logs each Ozon redirect hop and final response using query-redacted "
-            "URLs. Continues upgrading same-site HTTP Location targets to HTTPS; rejects "
+            "v1.5.16: Logs safe metadata for the public JSON product-data request and each "
+            "HTML redirect hop/final response; URLs are query-redacted. Continues upgrading "
+            "same-site HTTP Location targets to HTTPS; rejects "
             "off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot "
             "restrictions. Preserves all v1.5.10 features, including the manual Competitor "
             "Tracker and isolated local SQLite price history."
@@ -345,8 +346,9 @@ def main() -> None:
             "сохранены."
         ),
         "release_notes_en": (
-            "v1.5.16: Logs each Ozon redirect hop and final response using query-redacted "
-            "URLs; upgrades same-site HTTP Location targets to HTTPS, rejects off-site/"
+            "v1.5.16: Logs safe metadata for the public JSON product-data request and each "
+            "HTML redirect hop/final response; URLs are query-redacted. Upgrades same-site "
+            "HTTP Location targets to HTTPS, rejects off-site/"
             "unsafe redirects, and does not bypass anti-bot restrictions. Preserves all "
             "v1.5.10 features."
         ),

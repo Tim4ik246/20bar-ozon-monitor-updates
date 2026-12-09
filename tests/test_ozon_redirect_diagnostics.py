@@ -281,6 +281,57 @@ if __name__ == "__main__":
         test_credentials_and_unexpected_ports_are_rejected,
         test_non_https_initial_request_is_rejected,
         test_final_response_status_url_and_content_type_are_logged,
+        test_manual_tracker_source_migration_is_safe_and_idempotent,
+        test_manual_tracker_rejects_missing_price_before_database_access,
     ):
         check()
     print("Ozon redirect diagnostics tests passed.")
+
+
+def test_manual_tracker_source_migration_is_safe_and_idempotent():
+    builder = ast.parse(Path("build_v1_5_11.py").read_text(encoding="utf-8"))
+    assignment = next(
+        node for node in builder.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "MANUAL_TRACKER_HELPER"
+                for target in node.targets)
+    )
+    source = ast.literal_eval(assignment.value)
+    sqlite3 = __import__("sqlite3")
+    namespace = {"sqlite3": sqlite3}
+    exec(compile(source, "generated_manual_tracker_helpers.py", "exec"), namespace)
+    connection = sqlite3.connect(":memory:")
+    connection.execute("""
+        CREATE TABLE price_snapshots (
+            id INTEGER PRIMARY KEY, sku TEXT, collected_at TEXT,
+            current_price REAL, card_price REAL, original_price REAL, availability TEXT
+        )
+    """)
+    namespace["_ct_ensure_source_columns"](connection)
+    namespace["_ct_ensure_source_columns"](connection)
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(price_snapshots)")}
+    assert {"source", "source_note"} <= columns
+    assert connection.execute("SELECT COUNT(*) FROM price_snapshots").fetchone()[0] == 0
+    connection.close()
+
+
+def test_manual_tracker_rejects_missing_price_before_database_access():
+    builder = ast.parse(Path("build_v1_5_11.py").read_text(encoding="utf-8"))
+    assignment = next(
+        node for node in builder.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "MANUAL_TRACKER_HELPER"
+                for target in node.targets)
+    )
+    source = ast.literal_eval(assignment.value)
+    namespace = {"sqlite3": __import__("sqlite3")}
+    exec(compile(source, "generated_manual_tracker_helpers.py", "exec"), namespace)
+    namespace.update({
+        "_ct_normalize_sku": lambda value: "3721968841" if str(value).strip() == "3721968841" else None,
+        "_clean_price_number": lambda value: float(value) if value not in (None, "") and float(value) > 0 else None,
+        "datetime": __import__("datetime").datetime,
+        "build_ozon_product_url": lambda sku: "https://www.ozon.ru/product/" + sku + "/",
+        "_ct_connect": lambda: (_ for _ in ()).throw(AssertionError("Database must not open for empty prices")),
+    })
+    assert namespace["_ct_save_manual_observation"]("3721968841", "", 0, 0, 0) is False
+    assert namespace["_ct_save_manual_observation"]("invalid", "", 100, 0, 0) is False

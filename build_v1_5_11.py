@@ -29,15 +29,36 @@ FILES = {
 }
 
 REDIRECT_HELPER = r'''
+def _ozon_diag_url(url):
+    """Return a log-safe URL without query strings, fragments, or credentials."""
+    try:
+        parsed = urllib.parse.urlsplit(str(url))
+        host = parsed.hostname or "<no-host>"
+        port = f":{parsed.port}" if parsed.port is not None else ""
+        return f"{parsed.scheme.lower()}://{host.lower()}{port}{parsed.path or '/'}"
+    except (TypeError, ValueError):
+        return "<unparseable-url>"
+
+
 class _OzonHttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Allow only same-site Ozon redirects and never follow an HTTP downgrade."""
+    """Allow only same-site Ozon redirects and log each hop without secrets."""
 
     _ALLOWED_HOSTS = {"ozon.ru", "www.ozon.ru"}
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         try:
+            target_url = urllib.parse.urljoin(req.full_url, newurl)
+        except (TypeError, ValueError):
+            target_url = "<invalid-location>"
+        # Do not log query strings: Ozon URLs may contain tracking/session data.
+        print(
+            f"[Ozon HTTP] redirect status={code} "
+            f"from={_ozon_diag_url(req.full_url)} "
+            f"location={_ozon_diag_url(target_url)}"
+        )
+        try:
             old = urllib.parse.urlsplit(req.full_url)
-            target = urllib.parse.urlsplit(urllib.parse.urljoin(req.full_url, newurl))
+            target = urllib.parse.urlsplit(target_url)
             old_host = (old.hostname or "").lower()
             target_host = (target.hostname or "").lower()
             if (
@@ -50,12 +71,12 @@ class _OzonHttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
                 or target.port not in (None, 80, 443)
             ):
                 raise ValueError("redirect is outside the permitted Ozon HTTPS scope")
-            # Ozon has been observed returning an HTTP Location for an HTTPS page.
-            # Upgrade that same-site target instead of making a plaintext request.
+            # Upgrade same-site HTTP Location values; never make plaintext requests.
             safe_url = urllib.parse.urlunsplit((
                 "https", target.netloc, target.path or "/", target.query, target.fragment
             ))
         except (TypeError, ValueError) as exc:
+            print(f"[Ozon HTTP] redirect rejected status={code}: {exc}")
             raise urllib.error.HTTPError(
                 req.full_url, code, f"Rejected unsafe Ozon redirect: {exc}", headers, fp
             ) from exc
@@ -63,7 +84,7 @@ class _OzonHttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 def _open_ozon_product_page(request, timeout=12):
-    """Open a public Ozon product page with HTTPS-only, same-site redirects."""
+    """Open a public Ozon product page and log the final response safely."""
     parsed = urllib.parse.urlsplit(request.full_url)
     if (
         parsed.scheme.lower() != "https"
@@ -74,7 +95,21 @@ def _open_ozon_product_page(request, timeout=12):
     ):
         raise ValueError("Product-page request must target an HTTPS Ozon URL")
     opener = urllib.request.build_opener(_OzonHttpsRedirectHandler())
-    return opener.open(request, timeout=timeout)
+    try:
+        response = opener.open(request, timeout=timeout)
+    except urllib.error.HTTPError as exc:
+        print(
+            f"[Ozon HTTP] final error status={exc.code} "
+            f"url={_ozon_diag_url(exc.url)} "
+            f"location={_ozon_diag_url(exc.headers.get('Location', '')) if exc.headers else '<none>'}"
+        )
+        raise
+    content_type = response.headers.get("Content-Type", "<missing>")
+    print(
+        f"[Ozon HTTP] final response status={getattr(response, 'status', response.getcode())} "
+        f"url={_ozon_diag_url(response.geturl())} content_type={content_type.split(';', 1)[0]}"
+    )
+    return response
 '''
 
 def get_bytes(url: str) -> bytes:

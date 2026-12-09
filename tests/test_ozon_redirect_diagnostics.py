@@ -24,6 +24,26 @@ def load_redirect_helpers():
     return namespace
 
 
+
+def test_response_header_summary_is_allowlisted_and_redacted():
+    helpers = load_redirect_helpers()
+    summarize = helpers["_ozon_safe_response_headers"]
+    headers = {
+        "Server": "cloudflare",
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Request-Id": "request-123",
+        "Set-Cookie": "session=COOKIE_SECRET",
+        "Authorization": "Bearer AUTH_SECRET",
+        "X-Private-Token": "PRIVATE_SECRET",
+    }
+    result = summarize(headers)
+    assert "Server=cloudflare" in result
+    assert "Content-Type=text/html; charset=utf-8" in result
+    assert "X-Request-Id=request-123" in result
+    for secret in ("COOKIE_SECRET", "AUTH_SECRET", "PRIVATE_SECRET", "Set-Cookie", "Authorization"):
+        assert secret not in result
+
 def test_http_307_location_is_upgraded_and_logged_without_query():
     helpers = load_redirect_helpers()
     handler = helpers["_OzonHttpsRedirectHandler"]()
@@ -178,6 +198,7 @@ def test_final_response_status_url_and_content_type_are_logged(monkeypatch=None)
 
 if __name__ == "__main__":
     for check in (
+        test_response_header_summary_is_allowlisted_and_redacted,
         test_http_307_location_is_upgraded_and_logged_without_query,
         test_identical_self_redirect_stops_immediately_and_logs_safely,
         test_same_https_path_redirect_stops_when_query_changes,

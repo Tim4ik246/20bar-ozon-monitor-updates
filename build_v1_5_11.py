@@ -441,25 +441,25 @@ def main() -> None:
         "sha256": sha256,
         "release_notes": (
             "v1.5.18: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
-            "HTML redirect hop/final response; URLs are query-redacted. Continues upgrading "
-            "same-site HTTP Location targets to HTTPS; rejects "
-            "off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot "
-            "restrictions. Preserves all v1.5.10 features, including the manual Competitor "
-            "Tracker and isolated local SQLite price history."
+            "HTML redirect hop/final response; URLs are query-redacted. Adds manual "
+            "price entry with explicit manual/automatic provenance and timestamps in "
+            "the isolated local SQLite tracker. Existing local history is migrated "
+            "without deletion. Continues rejecting unsafe redirects and does not "
+            "bypass Ozon access restrictions."
         ),
         "release_notes_ru": (
             "v1.5.18: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
-            "ответа; параметры запросов в журнал не записываются. Переходы на HTTP для "
-            "доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные "
-            "редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 "
-            "сохранены."
+            "ответа; параметры запросов в журнал не записываются. Добавлен ручной ввод "
+            "цен с явной отметкой источника и временем наблюдения в отдельной SQLite-базе. "
+            "Существующая история сохраняется при миграции. Небезопасные редиректы "
+            "отклоняются; обход ограничений Ozon не выполняется."
         ),
         "release_notes_en": (
             "v1.5.18: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
-            "HTML redirect hop/final response; URLs are query-redacted. Upgrades same-site "
-            "HTTP Location targets to HTTPS, rejects off-site/"
-            "unsafe redirects, and does not bypass anti-bot restrictions. Preserves all "
-            "v1.5.10 features."
+            "HTML redirect hop/final response; URLs are query-redacted. Adds manual "
+            "price entry with explicit source provenance and timestamps in isolated "
+            "local SQLite history, preserving existing records during migration. "
+            "Rejects unsafe redirects and does not bypass Ozon access restrictions."
         ),
     }
     Path("latest.json").write_text(

@@ -1,4 +1,4 @@
-name: Build 20BAR Ozon Monitor v1.5.15
+name: Build 20BAR Ozon Monitor v1.5.16
 
 on:
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
       - name: Test Ozon redirect safety and diagnostics
         run: python tests/test_ozon_redirect_diagnostics.py
 
-      - name: Build v1.5.15 diagnostic package and manifest
+      - name: Build v1.5.16 diagnostic package and manifest
         run: python build_v1_5_11.py
 
       - name: Validate generated update package and manifest
@@ -47,7 +47,7 @@ jobs:
           archive = Path("20BAR_Ozon_Monitor_Update.zip")
           manifest = json.loads(Path("latest.json").read_text(encoding="utf-8"))
           assert archive.is_file()
-          assert manifest["version"] == "1.5.15"
+          assert manifest["version"] == "1.5.16"
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           assert manifest["sha256"] == digest
           with zipfile.ZipFile(archive) as zf:
@@ -59,8 +59,11 @@ jobs:
               app = zf.read("app.py").decode("utf-8")
               compile(app, "app.py", "exec")
               assert "_open_ozon_product_page(req_html, timeout=12)" in app
+              assert "_open_ozon_api_response(req, timeout=8)" in app
+              assert "[Ozon API] payload keys=" in app
+              assert "[Ozon API] parsed title=" in app
               assert "class _OzonHttpsRedirectHandler" in app
-              assert app.count('APP_VERSION = "1.5.15"') == 1
+              assert app.count('APP_VERSION = "1.5.16"') == 1
               assert 'APP_VERSION = "1.5.10"' not in app
               assert '_ozon_diag_url' in app
               assert '[Ozon HTTP] redirect status=' in app
@@ -68,7 +71,7 @@ jobs:
               assert '[Ozon HTTP] final error headers status=' in app
               assert '_ozon_safe_response_headers' in app
               assert 'final response status=' in app
-          print(f"Validated v1.5.15; SHA-256={digest}")
+          print(f"Validated v1.5.16; SHA-256={digest}")
           PY
 
       - name: Publish update ZIP and manifest to main
@@ -80,14 +83,14 @@ jobs:
           if git diff --cached --quiet; then
             echo "Release files are already current."
           else
-            git commit -m "Publish 20BAR Ozon Monitor v1.5.15 update"
+            git commit -m "Publish 20BAR Ozon Monitor v1.5.16 update"
             git push
           fi
 
       - name: Upload generated files for verification
         uses: actions/upload-artifact@v4
         with:
-          name: 20BAR-Ozon-Monitor-v1.5.15
+          name: 20BAR-Ozon-Monitor-v1.5.16
           path: |
             20BAR_Ozon_Monitor_Update.zip
             latest.json

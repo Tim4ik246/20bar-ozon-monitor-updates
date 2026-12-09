@@ -7,13 +7,13 @@ on:
       - main
     paths:
       - "build_v1_5_10.py"
-      - ".github/workflows/build_v1_5_10.yml"
+      - ".github/workflows/build_v1_5_9.yml"
   pull_request:
     branches:
       - main
     paths:
       - "build_v1_5_10.py"
-      - ".github/workflows/build_v1_5_10.yml"
+      - ".github/workflows/build_v1_5_9.yml"
 
 permissions:
   contents: write
@@ -45,7 +45,7 @@ jobs:
           manifest_path = Path("latest.json")
           assert archive.is_file(), "Update ZIP was not generated"
           manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-          assert manifest["version"] == "1.5.9", manifest.get("version")
+          assert manifest["version"] == "1.5.10", manifest.get("version")
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           assert manifest["sha256"] == digest, "Manifest SHA-256 does not match ZIP"
           with zipfile.ZipFile(archive) as zf:

@@ -4646,7 +4646,7 @@ render_page_header(
 
 
 def patch_v1_5_10(app: str) -> str:
-    app = patch_v1_5_9(app)
+    app = patch_v1_5_7(app)
     app = replace_once(
         app,
         "import html\n",

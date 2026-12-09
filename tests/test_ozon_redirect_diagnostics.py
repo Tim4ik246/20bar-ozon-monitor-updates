@@ -268,25 +268,6 @@ def test_api_http_error_logs_redacted_location_destination():
         urllib.request.urlopen = original
 
 
-if __name__ == "__main__":
-    for check in (
-        test_response_header_summary_is_allowlisted_and_redacted,
-        test_api_payload_summary_does_not_log_payload_values,
-        test_api_response_logs_safe_metadata_only,
-        test_api_http_error_logs_redacted_location_destination,
-        test_http_307_location_is_upgraded_and_logged_without_query,
-        test_identical_self_redirect_stops_immediately_and_logs_safely,
-        test_same_https_path_redirect_stops_when_query_changes,
-        test_external_redirect_is_rejected,
-        test_credentials_and_unexpected_ports_are_rejected,
-        test_non_https_initial_request_is_rejected,
-        test_final_response_status_url_and_content_type_are_logged,
-        test_manual_tracker_source_migration_is_safe_and_idempotent,
-        test_manual_tracker_rejects_missing_price_before_database_access,
-    ):
-        check()
-    print("Ozon redirect diagnostics tests passed.")
-
 
 def test_manual_tracker_source_migration_is_safe_and_idempotent():
     builder = ast.parse(Path("build_v1_5_11.py").read_text(encoding="utf-8"))
@@ -335,3 +316,22 @@ def test_manual_tracker_rejects_missing_price_before_database_access():
     })
     assert namespace["_ct_save_manual_observation"]("3721968841", "", 0, 0, 0) is False
     assert namespace["_ct_save_manual_observation"]("invalid", "", 100, 0, 0) is False
+
+if __name__ == "__main__":
+    for check in (
+        test_response_header_summary_is_allowlisted_and_redacted,
+        test_api_payload_summary_does_not_log_payload_values,
+        test_api_response_logs_safe_metadata_only,
+        test_api_http_error_logs_redacted_location_destination,
+        test_http_307_location_is_upgraded_and_logged_without_query,
+        test_identical_self_redirect_stops_immediately_and_logs_safely,
+        test_same_https_path_redirect_stops_when_query_changes,
+        test_external_redirect_is_rejected,
+        test_credentials_and_unexpected_ports_are_rejected,
+        test_non_https_initial_request_is_rejected,
+        test_final_response_status_url_and_content_type_are_logged,
+        test_manual_tracker_source_migration_is_safe_and_idempotent,
+        test_manual_tracker_rejects_missing_price_before_database_access,
+    ):
+        check()
+    print("Ozon redirect diagnostics tests passed.")

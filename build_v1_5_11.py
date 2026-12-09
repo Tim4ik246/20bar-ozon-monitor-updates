@@ -83,8 +83,11 @@ def get_bytes(url: str) -> bytes:
         return response.read()
 
 def main() -> None:
+    # Pin the original v1.5.10 release artifact by immutable commit.
+    # The main-branch ZIP is overwritten on every release.
     source_url = (
-        f"https://raw.githubusercontent.com/{REPO}/main/"
+        f"https://raw.githubusercontent.com/{REPO}/"
+        "680997ed25a8d8ca40d94606ddeceb15ebc57f58/"
         "20BAR_Ozon_Monitor_Update.zip"
     )
     source_data = get_bytes(source_url)

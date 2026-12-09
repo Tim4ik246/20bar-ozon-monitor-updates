@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the 20BAR Ozon Monitor v1.5.14 diagnostic update from the pinned v1.5.10 package.
+"""Build the 20BAR Ozon Monitor v1.5.15 response-header diagnostic update from the pinned v1.5.10 package.
 
 This release only changes the public product-page redirect handling:
 - redirects remain restricted to ozon.ru / www.ozon.ru;
@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = "Tim4ik246/20bar-ozon-monitor-updates"
 SOURCE_VERSION = "1.5.10"
-NEW_VERSION = "1.5.14"
+NEW_VERSION = "1.5.15"
 SOURCE_SHA256 = "df2df0fd8cc0c4c1e85e4e7d811a7ece07d6fb8daaf4ed54aea2eeba22137df9"
 FILES = {
     "app.py", "update_utils.py", "requirements.txt",
@@ -40,6 +40,23 @@ def _ozon_diag_url(url):
         return "<unparseable-url>"
 
 
+def _ozon_safe_response_headers(headers):
+    """Return only explicitly allowlisted, non-secret response headers for diagnostics."""
+    if not headers:
+        return "<none>"
+    allowed = (
+        "Server", "Content-Type", "Cache-Control", "Date", "Via",
+        "X-Cache", "CF-Ray", "X-Request-Id", "Retry-After",
+    )
+    parts = []
+    for name in allowed:
+        value = headers.get(name)
+        if value is not None:
+            clean = " ".join(str(value).split())[:240]
+            parts.append(f"{name}={clean}")
+    return "; ".join(parts) if parts else "<no-allowlisted-headers>"
+
+
 class _OzonHttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Allow only same-site Ozon redirects and log each hop without secrets."""
 
@@ -55,6 +72,10 @@ class _OzonHttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
             f"[Ozon HTTP] redirect status={code} "
             f"from={_ozon_diag_url(req.full_url)} "
             f"location={_ozon_diag_url(target_url)}"
+        )
+        print(
+            f"[Ozon HTTP] redirect headers status={code} "
+            f"safe={_ozon_safe_response_headers(headers)}"
         )
         try:
             old = urllib.parse.urlsplit(req.full_url)
@@ -134,6 +155,10 @@ def _open_ozon_product_page(request, timeout=12):
             f"url={_ozon_diag_url(exc.url)} "
             f"location={_ozon_diag_url(exc.headers.get('Location', '')) if exc.headers else '<none>'}"
         )
+        print(
+            f"[Ozon HTTP] final error headers status={exc.code} "
+            f"safe={_ozon_safe_response_headers(exc.headers)}"
+        )
         raise
     content_type = response.headers.get("Content-Type", "<missing>")
     print(
@@ -182,9 +207,9 @@ def main() -> None:
             "Expected exactly one APP_VERSION = 1.5.10 in the pinned source; "
             f"found {app.count(version_anchor)}. Refusing to publish."
         )
-    app = app.replace(version_anchor, 'APP_VERSION = "1.5.14"', 1)
-    if app.count('APP_VERSION = "1.5.14"') != 1:
-        raise SystemExit("Internal application version was not set to 1.5.13.")
+    app = app.replace(version_anchor, 'APP_VERSION = "1.5.15"', 1)
+    if app.count('APP_VERSION = "1.5.15"') != 1:
+        raise SystemExit("Internal application version was not set to 1.5.15.")
 
     old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
     if app.count(old_open) != 1:
@@ -218,8 +243,8 @@ def main() -> None:
         compile(built_app, "app.py", "exec")
         if "_open_ozon_product_page(req_html, timeout=12)" not in built_app:
             raise SystemExit("HTTPS redirect handler was not wired into the product-page fallback.")
-        if built_app.count('APP_VERSION = "1.5.14"') != 1:
-            raise SystemExit("Built application does not report internal version 1.5.13.")
+        if built_app.count('APP_VERSION = "1.5.15"') != 1:
+            raise SystemExit("Built application does not report internal version 1.5.15.")
         if 'APP_VERSION = "1.5.10"' in built_app:
             raise SystemExit("Built application still contains the old internal version.")
 
@@ -229,21 +254,21 @@ def main() -> None:
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
         "release_notes": (
-            "v1.5.14: Logs each Ozon redirect hop and final response using query-redacted "
+            "v1.5.15: Logs each Ozon redirect hop and final response using query-redacted "
             "URLs. Continues upgrading same-site HTTP Location targets to HTTPS; rejects "
             "off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot "
             "restrictions. Preserves all v1.5.10 features, including the manual Competitor "
             "Tracker and isolated local SQLite price history."
         ),
         "release_notes_ru": (
-            "v1.5.14: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
+            "v1.5.15: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
             "ответа; параметры запросов в журнал не записываются. Переходы на HTTP для "
             "доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные "
             "редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 "
             "сохранены."
         ),
         "release_notes_en": (
-            "v1.5.14: Logs each Ozon redirect hop and final response using query-redacted "
+            "v1.5.15: Logs each Ozon redirect hop and final response using query-redacted "
             "URLs; upgrades same-site HTTP Location targets to HTTPS, rejects off-site/"
             "unsafe redirects, and does not bypass anti-bot restrictions. Preserves all "
             "v1.5.10 features."

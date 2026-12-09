@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = "Tim4ik246/20bar-ozon-monitor-updates"
 SOURCE_VERSION = "1.5.10"
-NEW_VERSION = "1.5.11"
+NEW_VERSION = "1.5.12"
 SOURCE_SHA256 = "df2df0fd8cc0c4c1e85e4e7d811a7ece07d6fb8daaf4ed54aea2eeba22137df9"
 FILES = {
     "app.py", "update_utils.py", "requirements.txt",
@@ -151,8 +151,8 @@ def main() -> None:
             "Expected exactly one APP_VERSION = 1.5.10 in the pinned source; "
             f"found {app.count(version_anchor)}. Refusing to publish."
         )
-    app = app.replace(version_anchor, 'APP_VERSION = "1.5.11"', 1)
-    if app.count('APP_VERSION = "1.5.11"') != 1:
+    app = app.replace(version_anchor, 'APP_VERSION = "1.5.12"', 1)
+    if app.count('APP_VERSION = "1.5.12"') != 1:
         raise SystemExit("Internal application version was not set to 1.5.11.")
 
     old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
@@ -198,20 +198,20 @@ def main() -> None:
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
         "release_notes": (
-            "v1.5.11: Fixes same-site Ozon HTTP 307 redirects by upgrading "
+            "v1.5.12: Adds safe per-hop Ozon redirect diagnostics and continues "
             "ozon.ru / www.ozon.ru redirect targets to HTTPS. Rejects off-site "
             "redirects and unsafe URL forms. Does not bypass Ozon anti-bot restrictions. "
             "Preserves all v1.5.10 features, including the manual Competitor Tracker "
             "and isolated local SQLite price history."
         ),
         "release_notes_ru": (
-            "v1.5.11: Исправлена обработка HTTP 307 при переходе между страницами Ozon: "
+            "v1.5.12: Добавлена безопасная диагностика каждого перехода Ozon: "
             "редиректы на ozon.ru / www.ozon.ru переводятся на HTTPS. Внешние и небезопасные "
             "редиректы отклоняются. Обход антибот-защиты не выполняется. Все функции v1.5.10 "
             "сохранены, включая ручной мониторинг конкурентов и отдельную локальную историю SQLite."
         ),
         "release_notes_en": (
-            "v1.5.11: Upgrades same-site Ozon HTTP 307 redirect targets to HTTPS, "
+            "v1.5.12: Logs each Ozon redirect hop and final response safely, while upgrading "
             "rejects off-site/unsafe redirects, and does not bypass anti-bot restrictions. "
             "Preserves all v1.5.10 features."
         ),

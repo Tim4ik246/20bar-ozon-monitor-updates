@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Build the 20BAR Ozon Monitor v1.5.11 update from the pinned v1.5.10 package.
+
+This release only changes the public product-page redirect handling:
+- redirects remain restricted to ozon.ru / www.ozon.ru;
+- HTTP redirects for those hosts are upgraded to HTTPS;
+- non-Ozon hosts, credentials, unexpected ports, and non-HTTP(S) schemes are rejected;
+- urllib's normal redirect limit remains in force;
+- no CAPTCHA, login, rate-limit, or anti-bot protection is bypassed.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import urllib.request
+import urllib.parse
+import urllib.error
+import zipfile
+from pathlib import Path
+
+REPO = "Tim4ik246/20bar-ozon-monitor-updates"
+SOURCE_VERSION = "1.5.10"
+NEW_VERSION = "1.5.11"
+SOURCE_SHA256 = "df2df0fd8cc0c4c1e85e4e7d811a7ece07d6fb8daaf4ed54aea2eeba22137df9"
+FILES = {
+    "app.py", "update_utils.py", "requirements.txt",
+    "Run_20BAR.bat", "Update_20BAR.ps1",
+}
+
+REDIRECT_HELPER = r'''
+class _OzonHttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Allow only same-site Ozon redirects and never follow an HTTP downgrade."""
+
+    _ALLOWED_HOSTS = {"ozon.ru", "www.ozon.ru"}
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        try:
+            old = urllib.parse.urlsplit(req.full_url)
+            target = urllib.parse.urlsplit(urllib.parse.urljoin(req.full_url, newurl))
+            old_host = (old.hostname or "").lower()
+            target_host = (target.hostname or "").lower()
+            if (
+                old.scheme.lower() != "https"
+                or old_host not in self._ALLOWED_HOSTS
+                or target.scheme.lower() not in ("https", "http")
+                or target_host not in self._ALLOWED_HOSTS
+                or target.username is not None
+                or target.password is not None
+                or target.port not in (None, 80, 443)
+            ):
+                raise ValueError("redirect is outside the permitted Ozon HTTPS scope")
+            # Ozon has been observed returning an HTTP Location for an HTTPS page.
+            # Upgrade that same-site target instead of making a plaintext request.
+            safe_url = urllib.parse.urlunsplit((
+                "https", target.netloc, target.path or "/", target.query, target.fragment
+            ))
+        except (TypeError, ValueError) as exc:
+            raise urllib.error.HTTPError(
+                req.full_url, code, f"Rejected unsafe Ozon redirect: {exc}", headers, fp
+            ) from exc
+        return super().redirect_request(req, fp, code, msg, headers, safe_url)
+
+
+def _open_ozon_product_page(request, timeout=12):
+    """Open a public Ozon product page with HTTPS-only, same-site redirects."""
+    parsed = urllib.parse.urlsplit(request.full_url)
+    if (
+        parsed.scheme.lower() != "https"
+        or (parsed.hostname or "").lower() not in _OzonHttpsRedirectHandler._ALLOWED_HOSTS
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.port not in (None, 443)
+    ):
+        raise ValueError("Product-page request must target an HTTPS Ozon URL")
+    opener = urllib.request.build_opener(_OzonHttpsRedirectHandler())
+    return opener.open(request, timeout=timeout)
+'''
+
+def get_bytes(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "20BAR-Release-Builder/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as response:
+        return response.read()
+
+def main() -> None:
+    source_url = (
+        f"https://raw.githubusercontent.com/{REPO}/main/"
+        "20BAR_Ozon_Monitor_Update.zip"
+    )
+    source_data = get_bytes(source_url)
+    digest = hashlib.sha256(source_data).hexdigest()
+    if digest.lower() != SOURCE_SHA256.lower():
+        raise SystemExit(
+            f"v1.5.10 source ZIP SHA-256 mismatch: expected {SOURCE_SHA256}, got {digest}"
+        )
+
+    with zipfile.ZipFile(io.BytesIO(source_data), "r") as src:
+        if set(src.namelist()) != FILES:
+            raise SystemExit(f"Unexpected v1.5.10 ZIP contents: {sorted(src.namelist())}")
+        bad = src.testzip()
+        if bad:
+            raise SystemExit(f"Source ZIP CRC failure: {bad}")
+        members = {name: src.read(name) for name in FILES}
+
+    app = members["app.py"].decode("utf-8")
+    old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
+    if app.count(old_open) != 1:
+        raise SystemExit(
+            "Expected exactly one Ozon product-page urlopen call; "
+            f"found {app.count(old_open)}. Refusing an ambiguous patch."
+        )
+    anchor = "\ndef _ozon_http_error_detail("
+    if app.count(anchor) != 1:
+        raise SystemExit("Could not uniquely locate the Ozon HTTP diagnostics helper.")
+    app = app.replace(anchor, "\n" + REDIRECT_HELPER + anchor, 1)
+    app = app.replace(
+        old_open,
+        "            with _open_ozon_product_page(req_html, timeout=12) as resp_h:",
+        1,
+    )
+    compile(app, "app.py", "exec")
+    members["app.py"] = app.encode("utf-8")
+
+    output = Path("20BAR_Ozon_Monitor_Update.zip")
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as dst:
+        for name in sorted(FILES):
+            dst.writestr(name, members[name])
+    with zipfile.ZipFile(output, "r") as check:
+        if set(check.namelist()) != FILES or check.testzip() is not None:
+            raise SystemExit("Built ZIP failed inventory or CRC validation.")
+        for name in FILES - {"app.py"}:
+            if check.read(name) != members[name]:
+                raise SystemExit(f"Unexpected change to {name}.")
+        built_app = check.read("app.py").decode("utf-8")
+        compile(built_app, "app.py", "exec")
+        if "_open_ozon_product_page(req_html, timeout=12)" not in built_app:
+            raise SystemExit("HTTPS redirect handler was not wired into the product-page fallback.")
+
+    sha256 = hashlib.sha256(output.read_bytes()).hexdigest()
+    manifest = {
+        "version": NEW_VERSION,
+        "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
+        "sha256": sha256,
+        "release_notes": (
+            "v1.5.11: Fixes same-site Ozon HTTP 307 redirects by upgrading "
+            "ozon.ru / www.ozon.ru redirect targets to HTTPS. Rejects off-site "
+            "redirects and unsafe URL forms. Does not bypass Ozon anti-bot restrictions. "
+            "Preserves all v1.5.10 features, including the manual Competitor Tracker "
+            "and isolated local SQLite price history."
+        ),
+        "release_notes_ru": (
+            "v1.5.11: Исправлена обработка HTTP 307 при переходе между страницами Ozon: "
+            "редиректы на ozon.ru / www.ozon.ru переводятся на HTTPS. Внешние и небезопасные "
+            "редиректы отклоняются. Обход антибот-защиты не выполняется. Все функции v1.5.10 "
+            "сохранены, включая ручной мониторинг конкурентов и отдельную локальную историю SQLite."
+        ),
+        "release_notes_en": (
+            "v1.5.11: Upgrades same-site Ozon HTTP 307 redirect targets to HTTPS, "
+            "rejects off-site/unsafe redirects, and does not bypass anti-bot restrictions. "
+            "Preserves all v1.5.10 features."
+        ),
+    }
+    Path("latest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(f"Built {NEW_VERSION}; SHA-256={sha256}; ZIP size={output.stat().st_size} bytes")
+
+if __name__ == "__main__":
+    main()

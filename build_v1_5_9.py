@@ -3827,6 +3827,11 @@ st.caption(tr(
     f"Продажи Ozon · остатки товаров · недельная динамика · ценовые рекомендации · Версия {APP_VERSION}",
     f"Ozon sales · product stock · weekly performance · pricing insights · Version {APP_VERSION}",
 ))'''
+    # APP_VERSION is upgraded earlier in this patch function, so match the current release version.
+    old_lang_and_banner = old_lang_and_banner.replace(
+        'APP_VERSION = "1.5.8"',
+        f'APP_VERSION = "{NEW_VERSION}"',
+    )
     new_lang_and_banner = f'''LANGUAGE = st.session_state.get("language_choice", "ru")
 APP_VERSION = "{NEW_VERSION}"
 APP_DIR = Path(__file__).resolve().parent

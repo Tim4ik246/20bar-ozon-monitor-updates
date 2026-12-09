@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the 20BAR Ozon Monitor v1.5.17 JSON API diagnostic update from the pinned v1.5.10 package.
+"""Build the 20BAR Ozon Monitor v1.5.19 JSON API diagnostic update from the pinned v1.5.10 package.
 
 This release adds safe diagnostics for the Ozon JSON API redirect destination and HTML product-page fallback:
 - redirects remain restricted to ozon.ru / www.ozon.ru;
@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = "Tim4ik246/20bar-ozon-monitor-updates"
 SOURCE_VERSION = "1.5.10"
-NEW_VERSION = "1.5.17"
+NEW_VERSION = "1.5.19"
 SOURCE_SHA256 = "df2df0fd8cc0c4c1e85e4e7d811a7ece07d6fb8daaf4ed54aea2eeba22137df9"
 FILES = {
     "app.py", "update_utils.py", "requirements.txt",
@@ -203,6 +203,121 @@ def _open_ozon_product_page(request, timeout=12):
     return response
 '''
 
+
+PLAYWRIGHT_HELPER = r'''
+def _ozon_playwright_clean_price(value):
+    if value is None or isinstance(value, bool):
+        return None
+    raw = re.sub(r"[^0-9,.]", "", str(value)).replace(",", ".")
+    try:
+        number = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return int(round(number)) if 10 <= number <= 100000000 else None
+
+
+def _ozon_playwright_extract(html, price_state=None, price_box_text=""):
+    found = {"title": "", "current_price": None, "ozon_card_price": None, "old_price": None}
+    if price_state:
+        try:
+            state = json.loads(price_state) if isinstance(price_state, str) else price_state
+            if isinstance(state, dict):
+                found["current_price"] = _ozon_playwright_clean_price(state.get("price"))
+                found["ozon_card_price"] = _ozon_playwright_clean_price(state.get("cardPrice"))
+                found["old_price"] = _ozon_playwright_clean_price(state.get("originalPrice") or state.get("oldPrice"))
+        except (TypeError, ValueError):
+            pass
+    if not found["current_price"]:
+        scripts = re.findall(r'<script[^>]*type=["\\']application/ld\\+json["\\'][^>]*>(.*?)</script>', html or "", re.I | re.S)
+        for raw in scripts:
+            try:
+                data = json.loads(raw.strip())
+            except (TypeError, ValueError):
+                continue
+            entries = data if isinstance(data, list) else [data]
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
+                offers = entry.get("offers")
+                offers = offers if isinstance(offers, list) else [offers]
+                for offer in offers:
+                    if not isinstance(offer, dict):
+                        continue
+                    currency = str(offer.get("priceCurrency") or "").upper()
+                    if currency and currency != "RUB":
+                        continue
+                    price = _ozon_playwright_clean_price(offer.get("price"))
+                    if price:
+                        found["current_price"] = price
+                        break
+                if found["current_price"]:
+                    break
+            if found["current_price"]:
+                break
+    if not found["current_price"] and price_box_text:
+        amounts = []
+        for line in str(price_box_text).splitlines():
+            if "₽" in line:
+                price = _ozon_playwright_clean_price(line)
+                if price and price not in amounts:
+                    amounts.append(price)
+        if len(amounts) == 1:
+            found["current_price"] = amounts[0]
+    return found
+
+
+def _fetch_ozon_product_with_playwright(sku, timeout_ms=18000):
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("[Ozon Playwright] unavailable: Playwright dependency is not installed")
+        return {"current_price": None}
+    browser = None
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="msedge", headless=True)
+            page = browser.new_page()
+            response = page.goto(f"https://www.ozon.ru/product/{sku}/", wait_until="domcontentloaded", timeout=timeout_ms)
+            status = response.status if response is not None else None
+            if status is not None and status >= 400:
+                print(f"[Ozon Playwright] response status={status}; no price accepted")
+                return {"current_price": None}
+            html = page.content()
+            state_raw = None
+            try:
+                state_locator = page.locator('[id*="state-webPrice"]').first
+                if state_locator.count():
+                    state_raw = state_locator.get_attribute("data-state")
+            except Exception:
+                pass
+            price_box = ""
+            try:
+                price_locator = page.locator('[data-widget="webPrice"]').first
+                if price_locator.count():
+                    price_box = price_locator.inner_text(timeout=2500)
+            except Exception:
+                pass
+            data = _ozon_playwright_extract(html, state_raw, price_box)
+            if data.get("current_price"):
+                try:
+                    data["title"] = (page.title() or "").replace(" - купить в интернет-магазине OZON", "").split(" - купить")[0].strip()
+                except Exception:
+                    pass
+                print("[Ozon Playwright] extracted price from structured/widget data")
+            else:
+                print(f"[Ozon Playwright] no unambiguous product price; response_status={status}")
+            return data
+    except Exception as exc:
+        print(f"[Ozon Playwright] request unavailable: {type(exc).__name__}")
+        return {"current_price": None}
+    finally:
+        if browser is not None:
+            try:
+                browser.close()
+            except Exception:
+                pass
+'''
+
 def get_bytes(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "20BAR-Release-Builder/1.0"})
     with urllib.request.urlopen(req, timeout=60) as response:
@@ -231,6 +346,11 @@ def main() -> None:
             raise SystemExit(f"Source ZIP CRC failure: {bad}")
         members = {name: src.read(name) for name in FILES}
 
+    requirements = members["requirements.txt"].decode("utf-8")
+    if not any(line.strip().lower().startswith("playwright") for line in requirements.splitlines()):
+        requirements = requirements.rstrip() + "\nplaywright>=1.50,<2\n"
+    members["requirements.txt"] = requirements.encode("utf-8")
+
     app = members["app.py"].decode("utf-8")
 
     # The update manifest version is not the version displayed by the app.
@@ -242,8 +362,8 @@ def main() -> None:
             "Expected exactly one APP_VERSION = 1.5.10 in the pinned source; "
             f"found {app.count(version_anchor)}. Refusing to publish."
         )
-    app = app.replace(version_anchor, 'APP_VERSION = "1.5.17"', 1)
-    if app.count('APP_VERSION = "1.5.17"') != 1:
+    app = app.replace(version_anchor, 'APP_VERSION = "1.5.19"', 1)
+    if app.count('APP_VERSION = "1.5.19"') != 1:
         raise SystemExit("Internal application version was not set to 1.5.17.")
 
     old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
@@ -255,7 +375,7 @@ def main() -> None:
     anchor = "\ndef _ozon_http_error_detail("
     if app.count(anchor) != 1:
         raise SystemExit("Could not uniquely locate the Ozon HTTP diagnostics helper.")
-    app = app.replace(anchor, "\n" + REDIRECT_HELPER + anchor, 1)
+    app = app.replace(anchor, "\n" + REDIRECT_HELPER + "\n" + PLAYWRIGHT_HELPER + anchor, 1)
     app = app.replace(
         old_open,
         "            with _open_ozon_product_page(req_html, timeout=12) as resp_h:",
@@ -275,8 +395,19 @@ def main() -> None:
     if product_func.count(old_api_open) != 1:
         raise SystemExit("Expected exactly one JSON API request in fetch_ozon_public_card.")
     new_api_open = (
+        "        browser_data = _fetch_ozon_product_with_playwright(sku)\n"
+        "        if browser_data.get('current_price') is not None:\n"
+        "            for field in ('title', 'current_price', 'ozon_card_price', 'old_price'):\n"
+        "                if browser_data.get(field) is not None and browser_data.get(field) != '':\n"
+        "                    result[field] = browser_data[field]\n"
+        "            result['source_label'] = 'Live ozon.ru · Playwright'\n"
+        "            result['availability'] = 'in_stock'\n"
+        "            if result['old_price'] and result['old_price'] > result['current_price']:\n"
+        "                result['discount_pct'] = round((result['old_price'] - result['current_price']) / result['old_price'] * 100)\n"
+        "            print('[Ozon] Playwright parser returned a usable public product price')\n"
+        "            return result\n"
         "        with _open_ozon_api_response(req, timeout=8) as resp:\n"
-        "            payload = json.loads(resp.read().decode(\"utf-8\", errors=\"replace\"))\n"
+        "            payload = json.loads(resp.read().decode(\\"utf-8\\", errors=\\"replace\\"))\n"
         "        _ozon_api_payload_summary(payload)"
     )
     product_func = product_func.replace(old_api_open, new_api_open, 1)
@@ -321,14 +452,14 @@ def main() -> None:
     with zipfile.ZipFile(output, "r") as check:
         if set(check.namelist()) != FILES or check.testzip() is not None:
             raise SystemExit("Built ZIP failed inventory or CRC validation.")
-        for name in FILES - {"app.py"}:
+        for name in FILES - {"app.py", "requirements.txt"}:
             if check.read(name) != members[name]:
                 raise SystemExit(f"Unexpected change to {name}.")
         built_app = check.read("app.py").decode("utf-8")
         compile(built_app, "app.py", "exec")
         if "_open_ozon_product_page(req_html, timeout=12)" not in built_app:
             raise SystemExit("HTTPS redirect handler was not wired into the product-page fallback.")
-        if built_app.count('APP_VERSION = "1.5.17"') != 1:
+        if built_app.count('APP_VERSION = "1.5.19"') != 1:
             raise SystemExit("Built application does not report internal version 1.5.17.")
         if 'APP_VERSION = "1.5.10"' in built_app:
             raise SystemExit("Built application still contains the old internal version.")
@@ -339,7 +470,7 @@ def main() -> None:
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
         "release_notes": (
-            "v1.5.17: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
+            "v1.5.19: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
             "HTML redirect hop/final response; URLs are query-redacted. Continues upgrading "
             "same-site HTTP Location targets to HTTPS; rejects "
             "off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot "
@@ -347,14 +478,14 @@ def main() -> None:
             "Tracker and isolated local SQLite price history."
         ),
         "release_notes_ru": (
-            "v1.5.17: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
+            "v1.5.19: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
             "ответа; параметры запросов в журнал не записываются. Переходы на HTTP для "
             "доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные "
             "редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 "
             "сохранены."
         ),
         "release_notes_en": (
-            "v1.5.17: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
+            "v1.5.19: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
             "HTML redirect hop/final response; URLs are query-redacted. Upgrades same-site "
             "HTTP Location targets to HTTPS, rejects off-site/"
             "unsafe redirects, and does not bypass anti-bot restrictions. Preserves all "

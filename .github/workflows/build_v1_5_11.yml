@@ -71,6 +71,12 @@ jobs:
               assert '[Ozon HTTP] final error headers status=' in app
               assert '_ozon_safe_response_headers' in app
               assert 'final response status=' in app
+              assert "def _ct_save_manual_observation(" in app
+              assert "source TEXT NOT NULL DEFAULT 'automatic'" in app
+              assert "source_note TEXT NOT NULL DEFAULT ''" in app
+              assert "Record a price manually" in app
+              assert "Save manual observation" in app
+              assert "s.source, s.source_note" in app
           print(f"Validated v1.5.18; SHA-256={digest}")
           PY
 

@@ -1,8 +1,8 @@
 {
-  "version": "1.5.15",
+  "version": "1.5.16",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "4e40373de05eb4e184d41a01c93138fa8889754e56ecbfc0f57731d4bd805dff",
-  "release_notes": "v1.5.15: Logs each Ozon redirect hop and final response using query-redacted URLs. Continues upgrading same-site HTTP Location targets to HTTPS; rejects off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot restrictions. Preserves all v1.5.10 features, including the manual Competitor Tracker and isolated local SQLite price history.",
-  "release_notes_ru": "v1.5.15: Добавлена безопасная диагностика каждого перехода Ozon и итогового ответа; параметры запросов в журнал не записываются. Переходы на HTTP для доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 сохранены.",
-  "release_notes_en": "v1.5.15: Logs each Ozon redirect hop and final response using query-redacted URLs; upgrades same-site HTTP Location targets to HTTPS, rejects off-site/unsafe redirects, and does not bypass anti-bot restrictions. Preserves all v1.5.10 features."
+  "sha256": "ef2ff8ce9cc500e58b062f4cd6384a74234e9f6bb30a2488c93cb1aa1bb589a1",
+  "release_notes": "v1.5.16: Logs safe metadata for the public JSON product-data request and each HTML redirect hop/final response; URLs are query-redacted. Continues upgrading same-site HTTP Location targets to HTTPS; rejects off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot restrictions. Preserves all v1.5.10 features, including the manual Competitor Tracker and isolated local SQLite price history.",
+  "release_notes_ru": "v1.5.16: Добавлена безопасная диагностика каждого перехода Ozon и итогового ответа; параметры запросов в журнал не записываются. Переходы на HTTP для доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 сохранены.",
+  "release_notes_en": "v1.5.16: Logs safe metadata for the public JSON product-data request and each HTML redirect hop/final response; URLs are query-redacted. Upgrades same-site HTTP Location targets to HTTPS, rejects off-site/unsafe redirects, and does not bypass anti-bot restrictions. Preserves all v1.5.10 features."
 }

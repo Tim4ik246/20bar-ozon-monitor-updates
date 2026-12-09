@@ -196,9 +196,48 @@ def test_final_response_status_url_and_content_type_are_logged(monkeypatch=None)
         urllib.request.build_opener = original
 
 
+
+def test_api_payload_summary_does_not_log_payload_values():
+    helpers = load_redirect_helpers()
+    output = io.StringIO()
+    payload = {"widgetStates": {"productWidget": "private body"}, "seo": {"title": "private title"}, "token": "secret"}
+    with contextlib.redirect_stdout(output):
+        helpers["_ozon_api_payload_summary"](payload)
+    log = output.getvalue()
+    assert "widget_states=1" in log and "seo_present=True" in log
+    assert "private body" not in log and "private title" not in log and "secret" not in log
+
+
+def test_api_response_logs_safe_metadata_only():
+    helpers = load_redirect_helpers()
+    class FakeResponse:
+        status = 200
+        headers = {"Content-Type": "application/json; charset=utf-8"}
+        def geturl(self):
+            return "https://www.ozon.ru/api/entrypoint-api.bx/page/json/v2?secret=value"
+        def getcode(self):
+            return 200
+    original = urllib.request.urlopen
+    urllib.request.urlopen = lambda request, timeout: FakeResponse()
+    try:
+        request = urllib.request.Request("https://www.ozon.ru/api/entrypoint-api.bx/page/json/v2?secret=value")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            response = helpers["_open_ozon_api_response"](request, timeout=8)
+        assert response.status == 200
+        log = output.getvalue()
+        assert "[Ozon API] response status=200" in log
+        assert "content_type=application/json" in log
+        assert "secret" not in log and "value" not in log
+    finally:
+        urllib.request.urlopen = original
+
+
 if __name__ == "__main__":
     for check in (
         test_response_header_summary_is_allowlisted_and_redacted,
+        test_api_payload_summary_does_not_log_payload_values,
+        test_api_response_logs_safe_metadata_only,
         test_http_307_location_is_upgraded_and_logged_without_query,
         test_identical_self_redirect_stops_immediately_and_logs_safely,
         test_same_https_path_redirect_stops_when_query_changes,

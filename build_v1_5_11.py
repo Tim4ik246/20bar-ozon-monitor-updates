@@ -198,22 +198,24 @@ def main() -> None:
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
         "release_notes": (
-            "v1.5.12: Adds safe per-hop Ozon redirect diagnostics and continues "
-            "ozon.ru / www.ozon.ru redirect targets to HTTPS. Rejects off-site "
-            "redirects and unsafe URL forms. Does not bypass Ozon anti-bot restrictions. "
-            "Preserves all v1.5.10 features, including the manual Competitor Tracker "
-            "and isolated local SQLite price history."
+            "v1.5.12: Logs each Ozon redirect hop and final response using query-redacted "
+            "URLs. Continues upgrading same-site HTTP Location targets to HTTPS; rejects "
+            "off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot "
+            "restrictions. Preserves all v1.5.10 features, including the manual Competitor "
+            "Tracker and isolated local SQLite price history."
         ),
         "release_notes_ru": (
-            "v1.5.12: Добавлена безопасная диагностика каждого перехода Ozon: "
-            "редиректы на ozon.ru / www.ozon.ru переводятся на HTTPS. Внешние и небезопасные "
-            "редиректы отклоняются. Обход антибот-защиты не выполняется. Все функции v1.5.10 "
-            "сохранены, включая ручной мониторинг конкурентов и отдельную локальную историю SQLite."
+            "v1.5.12: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
+            "ответа; параметры запросов в журнал не записываются. Переходы на HTTP для "
+            "доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные "
+            "редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 "
+            "сохранены."
         ),
         "release_notes_en": (
-            "v1.5.12: Logs each Ozon redirect hop and final response safely, while upgrading "
-            "rejects off-site/unsafe redirects, and does not bypass anti-bot restrictions. "
-            "Preserves all v1.5.10 features."
+            "v1.5.12: Logs each Ozon redirect hop and final response using query-redacted "
+            "URLs; upgrades same-site HTTP Location targets to HTTPS, rejects off-site/"
+            "unsafe redirects, and does not bypass anti-bot restrictions. Preserves all "
+            "v1.5.10 features."
         ),
     }
     Path("latest.json").write_text(

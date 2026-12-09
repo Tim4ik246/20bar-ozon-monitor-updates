@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the 20BAR Ozon Monitor v1.5.11 update from the pinned v1.5.10 package.
+"""Build the 20BAR Ozon Monitor v1.5.12 diagnostic update from the pinned v1.5.10 package.
 
 This release only changes the public product-page redirect handling:
 - redirects remain restricted to ozon.ru / www.ozon.ru;
@@ -153,7 +153,7 @@ def main() -> None:
         )
     app = app.replace(version_anchor, 'APP_VERSION = "1.5.12"', 1)
     if app.count('APP_VERSION = "1.5.12"') != 1:
-        raise SystemExit("Internal application version was not set to 1.5.11.")
+        raise SystemExit("Internal application version was not set to 1.5.12.")
 
     old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
     if app.count(old_open) != 1:
@@ -187,8 +187,8 @@ def main() -> None:
         compile(built_app, "app.py", "exec")
         if "_open_ozon_product_page(req_html, timeout=12)" not in built_app:
             raise SystemExit("HTTPS redirect handler was not wired into the product-page fallback.")
-        if built_app.count('APP_VERSION = "1.5.11"') != 1:
-            raise SystemExit("Built application does not report internal version 1.5.11.")
+        if built_app.count('APP_VERSION = "1.5.12"') != 1:
+            raise SystemExit("Built application does not report internal version 1.5.12.")
         if 'APP_VERSION = "1.5.10"' in built_app:
             raise SystemExit("Built application still contains the old internal version.")
 

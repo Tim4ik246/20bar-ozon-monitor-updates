@@ -1,8 +1,8 @@
 {
-  "version": "1.5.11",
+  "version": "1.5.12",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "bac471ca1bc7df2432cc8c1695f58b14b2c364b30b874b384f176b2c8eceab7d",
-  "release_notes": "v1.5.11: Fixes same-site Ozon HTTP 307 redirects by upgrading ozon.ru / www.ozon.ru redirect targets to HTTPS. Rejects off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot restrictions. Preserves all v1.5.10 features, including the manual Competitor Tracker and isolated local SQLite price history.",
-  "release_notes_ru": "v1.5.11: Исправлена обработка HTTP 307 при переходе между страницами Ozon: редиректы на ozon.ru / www.ozon.ru переводятся на HTTPS. Внешние и небезопасные редиректы отклоняются. Обход антибот-защиты не выполняется. Все функции v1.5.10 сохранены, включая ручной мониторинг конкурентов и отдельную локальную историю SQLite.",
-  "release_notes_en": "v1.5.11: Upgrades same-site Ozon HTTP 307 redirect targets to HTTPS, rejects off-site/unsafe redirects, and does not bypass anti-bot restrictions. Preserves all v1.5.10 features."
+  "sha256": "24f659b36ab7bcf93644056120748d9fe55b99385be7e4b8b039f98bb6241724",
+  "release_notes": "v1.5.12: Logs each Ozon redirect hop and final response using query-redacted URLs. Continues upgrading same-site HTTP Location targets to HTTPS; rejects off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot restrictions. Preserves all v1.5.10 features, including the manual Competitor Tracker and isolated local SQLite price history.",
+  "release_notes_ru": "v1.5.12: Добавлена безопасная диагностика каждого перехода Ozon и итогового ответа; параметры запросов в журнал не записываются. Переходы на HTTP для доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 сохранены.",
+  "release_notes_en": "v1.5.12: Logs each Ozon redirect hop and final response using query-redacted URLs; upgrades same-site HTTP Location targets to HTTPS, rejects off-site/unsafe redirects, and does not bypass anti-bot restrictions. Preserves all v1.5.10 features."
 }

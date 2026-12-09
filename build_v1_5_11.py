@@ -228,7 +228,7 @@ def _ozon_playwright_extract(html, price_state=None, price_box_text=""):
         except (TypeError, ValueError):
             pass
     if not found["current_price"]:
-        scripts = re.findall(r'<script[^>]*type=["\\']application/ld\\+json["\\'][^>]*>(.*?)</script>', html or "", re.I | re.S)
+        scripts = re.findall(r"<script[^>]*type=['\"]application/ld\+json['\"][^>]*>(.*?)</script>", html or "", re.I | re.S)
         for raw in scripts:
             try:
                 data = json.loads(raw.strip())
@@ -407,7 +407,7 @@ def main() -> None:
         "            print('[Ozon] Playwright parser returned a usable public product price')\n"
         "            return result\n"
         "        with _open_ozon_api_response(req, timeout=8) as resp:\n"
-        "            payload = json.loads(resp.read().decode(\\"utf-8\\", errors=\\"replace\\"))\n"
+        "            payload = json.loads(resp.read().decode(\"utf-8\", errors=\"replace\"))\n"
         "        _ozon_api_payload_summary(payload)"
     )
     product_func = product_func.replace(old_api_open, new_api_open, 1)

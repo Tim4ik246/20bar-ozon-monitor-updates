@@ -69,6 +69,32 @@ def test_identical_self_redirect_stops_immediately_and_logs_safely():
     assert "private_token" not in log
     assert "secret" not in log
 
+def test_same_https_path_redirect_stops_when_query_changes():
+    helpers = load_redirect_helpers()
+    handler = helpers["_OzonHttpsRedirectHandler"]()
+    request = urllib.request.Request(
+        "https://www.ozon.ru/product/3721968841/?tracking=first"
+    )
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        try:
+            handler.redirect_request(
+                request, None, 307, "Temporary Redirect", {},
+                "https://www.ozon.ru/product/3721968841/?tracking=second",
+            )
+        except urllib.error.HTTPError as error:
+            assert error.code == 307
+            assert "self-redirect to the same URL" in error.reason
+        else:
+            raise AssertionError("Same-path HTTPS redirect with changed query was not stopped")
+    log = output.getvalue()
+    assert "SELF_REDIRECT status=307" in log
+    assert "action=stopped" in log
+    assert "tracking" not in log
+    assert "first" not in log
+    assert "second" not in log
+
+
 def test_external_redirect_is_rejected():
     helpers = load_redirect_helpers()
     handler = helpers["_OzonHttpsRedirectHandler"]()
@@ -154,6 +180,7 @@ if __name__ == "__main__":
     for check in (
         test_http_307_location_is_upgraded_and_logged_without_query,
         test_identical_self_redirect_stops_immediately_and_logs_safely,
+        test_same_https_path_redirect_stops_when_query_changes,
         test_external_redirect_is_rejected,
         test_credentials_and_unexpected_ports_are_rejected,
         test_non_https_initial_request_is_rejected,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build the 20BAR Ozon Monitor v1.5.16 JSON API diagnostic update from the pinned v1.5.10 package.
+"""Build the 20BAR Ozon Monitor v1.5.17 JSON API diagnostic update from the pinned v1.5.10 package.
 
-This release adds safe diagnostics for the public JSON product-data request and HTML product-page fallback:
+This release adds safe diagnostics for the Ozon JSON API redirect destination and HTML product-page fallback:
 - redirects remain restricted to ozon.ru / www.ozon.ru;
 - HTTP redirects for those hosts are upgraded to HTTPS;
 - non-Ozon hosts, credentials, unexpected ports, and non-HTTP(S) schemes are rejected;
@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = "Tim4ik246/20bar-ozon-monitor-updates"
 SOURCE_VERSION = "1.5.10"
-NEW_VERSION = "1.5.16"
+NEW_VERSION = "1.5.17"
 SOURCE_SHA256 = "df2df0fd8cc0c4c1e85e4e7d811a7ece07d6fb8daaf4ed54aea2eeba22137df9"
 FILES = {
     "app.py", "update_utils.py", "requirements.txt",
@@ -75,7 +75,15 @@ def _open_ozon_api_response(request, timeout=8):
         response = urllib.request.urlopen(request, timeout=timeout)
     except urllib.error.HTTPError as exc:
         content_type = exc.headers.get("Content-Type", "<missing>") if exc.headers else "<missing>"
-        print(f"[Ozon API] error status={exc.code} url={_ozon_diag_url(exc.url)} content_type={content_type.split(';', 1)[0]}")
+        location = exc.headers.get("Location", "") if exc.headers else ""
+        safe_location = (
+            _ozon_diag_url(urllib.parse.urljoin(exc.url or request.full_url, location))
+            if location else "<none>"
+        )
+        print(
+            f"[Ozon API] error status={exc.code} url={_ozon_diag_url(exc.url)} "
+            f"location={safe_location} content_type={content_type.split(';', 1)[0]}"
+        )
         if exc.headers:
             print(f"[Ozon API] error headers status={exc.code} safe={_ozon_safe_response_headers(exc.headers)}")
         raise
@@ -234,9 +242,9 @@ def main() -> None:
             "Expected exactly one APP_VERSION = 1.5.10 in the pinned source; "
             f"found {app.count(version_anchor)}. Refusing to publish."
         )
-    app = app.replace(version_anchor, 'APP_VERSION = "1.5.16"', 1)
-    if app.count('APP_VERSION = "1.5.16"') != 1:
-        raise SystemExit("Internal application version was not set to 1.5.16.")
+    app = app.replace(version_anchor, 'APP_VERSION = "1.5.17"', 1)
+    if app.count('APP_VERSION = "1.5.17"') != 1:
+        raise SystemExit("Internal application version was not set to 1.5.17.")
 
     old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
     if app.count(old_open) != 1:
@@ -320,8 +328,8 @@ def main() -> None:
         compile(built_app, "app.py", "exec")
         if "_open_ozon_product_page(req_html, timeout=12)" not in built_app:
             raise SystemExit("HTTPS redirect handler was not wired into the product-page fallback.")
-        if built_app.count('APP_VERSION = "1.5.16"') != 1:
-            raise SystemExit("Built application does not report internal version 1.5.16.")
+        if built_app.count('APP_VERSION = "1.5.17"') != 1:
+            raise SystemExit("Built application does not report internal version 1.5.17.")
         if 'APP_VERSION = "1.5.10"' in built_app:
             raise SystemExit("Built application still contains the old internal version.")
 
@@ -331,7 +339,7 @@ def main() -> None:
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
         "release_notes": (
-            "v1.5.16: Logs safe metadata for the public JSON product-data request and each "
+            "v1.5.17: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
             "HTML redirect hop/final response; URLs are query-redacted. Continues upgrading "
             "same-site HTTP Location targets to HTTPS; rejects "
             "off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot "
@@ -339,14 +347,14 @@ def main() -> None:
             "Tracker and isolated local SQLite price history."
         ),
         "release_notes_ru": (
-            "v1.5.16: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
+            "v1.5.17: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
             "ответа; параметры запросов в журнал не записываются. Переходы на HTTP для "
             "доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные "
             "редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 "
             "сохранены."
         ),
         "release_notes_en": (
-            "v1.5.16: Logs safe metadata for the public JSON product-data request and each "
+            "v1.5.17: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
             "HTML redirect hop/final response; URLs are query-redacted. Upgrades same-site "
             "HTTP Location targets to HTTPS, rejects off-site/"
             "unsafe redirects, and does not bypass anti-bot restrictions. Preserves all "

@@ -1,8 +1,8 @@
 {
-  "version": "1.5.9",
+  "version": "1.5.10",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "b2d15ecaf6806427f2437a87ec03bea4002ff38603f50c8248ab4b3a25840a47",
-  "release_notes": "v1.5.9: Improves Ozon HTTP 307 diagnostics by identifying whether the redirect occurs during the Ozon API request or HTML fallback and reporting a sanitized redirect target when available. Includes the v1.5.8 manual Competitor Tracker and isolated local SQLite price history. Does not bypass Ozon restrictions.",
-  "release_notes_ru": "v1.5.9: Улучшена диагностика HTTP 307 Ozon: определяется этап перенаправления (запрос API Ozon или HTML-запасной вариант), а при наличии показывается безопасно очищенная цель перенаправления. Включает ручной мониторинг конкурентов и локальную историю SQLite из v1.5.8. Обход ограничений Ozon не выполняется.",
-  "release_notes_en": "v1.5.9: Improves Ozon HTTP 307 diagnostics by identifying whether the redirect occurs during the Ozon API request or HTML fallback and reporting a sanitized redirect target when available. Includes the v1.5.8 manual Competitor Tracker and isolated local SQLite price history. Does not bypass Ozon restrictions."
+  "sha256": "df2df0fd8cc0c4c1e85e4e7d811a7ece07d6fb8daaf4ed54aea2eeba22137df9",
+  "release_notes": "v1.5.10: Preserves the supplied canonical Ozon product slug for the HTML fallback, while keeping SKU-based API lookup and stripping query strings/fragments. Retains HTTP 307 diagnostics; does not bypass Ozon restrictions. Includes the v1.5.8 manual Competitor Tracker and isolated local SQLite price history. Does not bypass Ozon restrictions.",
+  "release_notes_ru": "v1.5.10: Если пользователь передал полную каноническую ссылку Ozon с названием товара, парсер сохраняет этот путь для HTML-запроса вместо генерации короткой ссылки только с SKU. API-запрос по-прежнему использует SKU; параметры запроса и фрагменты удаляются. Сохраняется диагностика HTTP 307 из v1.5.9. Обход ограничений и антибот-защиты не выполняется.",
+  "release_notes_en": "v1.5.10: Preserves the supplied canonical Ozon product slug for the HTML fallback, while keeping SKU-based API lookup and stripping query strings/fragments. Retains HTTP 307 diagnostics; does not bypass Ozon restrictions. Includes the v1.5.8 manual Competitor Tracker and isolated local SQLite price history. Does not bypass Ozon restrictions."
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the 20BAR Ozon Monitor v1.5.17 JSON API diagnostic update from the pinned v1.5.10 package.
+"""Build the 20BAR Ozon Monitor v1.5.18 JSON API diagnostic update from the pinned v1.5.10 package.
 
 This release adds safe diagnostics for the Ozon JSON API redirect destination and HTML product-page fallback:
 - redirects remain restricted to ozon.ru / www.ozon.ru;
@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = "Tim4ik246/20bar-ozon-monitor-updates"
 SOURCE_VERSION = "1.5.10"
-NEW_VERSION = "1.5.17"
+NEW_VERSION = "1.5.18"
 SOURCE_SHA256 = "df2df0fd8cc0c4c1e85e4e7d811a7ece07d6fb8daaf4ed54aea2eeba22137df9"
 FILES = {
     "app.py", "update_utils.py", "requirements.txt",
@@ -203,6 +203,52 @@ def _open_ozon_product_page(request, timeout=12):
     return response
 '''
 
+
+MANUAL_TRACKER_HELPER = r'''
+def _ct_ensure_source_columns(connection):
+    """Migrate older local price history without deleting existing observations."""
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(price_snapshots)")}
+    if "source" not in columns:
+        connection.execute("ALTER TABLE price_snapshots ADD COLUMN source TEXT NOT NULL DEFAULT 'automatic'")
+    if "source_note" not in columns:
+        connection.execute("ALTER TABLE price_snapshots ADD COLUMN source_note TEXT NOT NULL DEFAULT ''")
+
+
+def _ct_save_manual_observation(sku_or_url, title, current_price, card_price, original_price, source_note=""):
+    """Save a user-entered price as manual; it is never represented as a live fetch."""
+    sku = _ct_normalize_sku(sku_or_url)
+    if not sku:
+        return False
+    current = _clean_price_number(current_price) if current_price not in (None, "") else None
+    card = _clean_price_number(card_price) if card_price not in (None, "") else None
+    original = _clean_price_number(original_price) if original_price not in (None, "") else None
+    if not any(value is not None and value > 0 for value in (current, card)):
+        return False
+    now = datetime.now().isoformat(timespec="seconds")
+    url = build_ozon_product_url(sku)
+    clean_title = str(title or "").strip()[:500] or f"Ozon SKU {sku}"
+    clean_note = str(source_note or "").strip()[:500]
+    connection = _ct_connect()
+    try:
+        _ct_ensure_source_columns(connection)
+        connection.execute("""
+            INSERT INTO tracked_products (sku, url, title, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(sku) DO UPDATE SET
+                url=excluded.url, title=excluded.title, updated_at=excluded.updated_at
+        """, (sku, url, clean_title, now, now))
+        connection.execute("""
+            INSERT INTO price_snapshots
+                (sku, collected_at, current_price, card_price, original_price,
+                 availability, source, source_note)
+            VALUES (?, ?, ?, ?, ?, ?, 'manual', ?)
+        """, (sku, now, current, card, original, "manually observed", clean_note))
+        connection.commit()
+        return True
+    finally:
+        connection.close()
+'''
+
 def get_bytes(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "20BAR-Release-Builder/1.0"})
     with urllib.request.urlopen(req, timeout=60) as response:
@@ -242,9 +288,9 @@ def main() -> None:
             "Expected exactly one APP_VERSION = 1.5.10 in the pinned source; "
             f"found {app.count(version_anchor)}. Refusing to publish."
         )
-    app = app.replace(version_anchor, 'APP_VERSION = "1.5.17"', 1)
-    if app.count('APP_VERSION = "1.5.17"') != 1:
-        raise SystemExit("Internal application version was not set to 1.5.17.")
+    app = app.replace(version_anchor, 'APP_VERSION = "1.5.18"', 1)
+    if app.count('APP_VERSION = "1.5.18"') != 1:
+        raise SystemExit("Internal application version was not set to 1.5.18.")
 
     old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
     if app.count(old_open) != 1:
@@ -256,6 +302,61 @@ def main() -> None:
     if app.count(anchor) != 1:
         raise SystemExit("Could not uniquely locate the Ozon HTTP diagnostics helper.")
     app = app.replace(anchor, "\n" + REDIRECT_HELPER + anchor, 1)
+    ct_helper_anchor = "\ndef _ct_database_path() -> str:"
+    if app.count(ct_helper_anchor) != 1:
+        raise SystemExit("Could not uniquely locate local competitor tracker helpers.")
+    app = app.replace(ct_helper_anchor, "\\n" + MANUAL_TRACKER_HELPER + ct_helper_anchor, 1)
+    app = app.replace("                availability TEXT\\n            );", "                availability TEXT,\\n                source TEXT NOT NULL DEFAULT 'automatic',\\n                source_note TEXT NOT NULL DEFAULT ''\\n            );", 1)
+    init_start = app.find("def _ct_initialize() -> None:")
+    init_end = app.find("\\ndef _ct_normalize_sku", init_start)
+    if init_start < 0 or init_end < 0:
+        raise SystemExit("Could not isolate tracker initialization.")
+    init_block = app[init_start:init_end]
+    if init_block.count("        connection.commit()") != 1:
+        raise SystemExit("Unexpected tracker initialization structure.")
+    init_block = init_block.replace("        connection.commit()", "        _ct_ensure_source_columns(connection)\\n        connection.commit()", 1)
+    app = app[:init_start] + init_block + app[init_end:]
+    old_insert = """            INSERT INTO price_snapshots\\n                (sku, collected_at, current_price, card_price, original_price, availability)\\n            VALUES (?, ?, ?, ?, ?, ?)\\n        """, (sku, now, current, card, original, availability))"""
+    new_insert = """            INSERT INTO price_snapshots\\n                (sku, collected_at, current_price, card_price, original_price, availability, source, source_note)\\n            VALUES (?, ?, ?, ?, ?, ?, 'automatic', '')\\n        """, (sku, now, current, card, original, availability))"""
+    if app.count(old_insert) != 1:
+        raise SystemExit("Could not uniquely locate automatic price insert.")
+    app = app.replace(old_insert, new_insert, 1)
+    app = app.replace("s.availability, s.collected_at\\n            FROM tracked_products", "s.availability, s.collected_at, s.source, s.source_note\\n            FROM tracked_products", 1)
+    app = app.replace("SELECT collected_at, current_price, card_price, original_price\\n            FROM price_snapshots", "SELECT collected_at, current_price, card_price, original_price, source, source_note\\n            FROM price_snapshots", 1)
+    manual_ui_anchor = "\\n        ct_products = _ct_list_products()"
+    manual_ui = r''' 
+        with st.container(border=True):
+            st.subheader(tr("Сохранить цену вручную", "Record a price manually"))
+            st.caption(tr(
+                "Открой карточку Ozon в обычном браузере и внеси видимые значения. Запись будет помечена как ручная.",
+                "Open the Ozon card in your normal browser and enter the visible prices. This observation is marked manual.",
+            ))
+            with st.form("ct_manual_price_form", clear_on_submit=False):
+                manual_url = st.text_input(tr("Ссылка Ozon или SKU", "Ozon URL or SKU"), key="ct_manual_product_url")
+                manual_title = st.text_input(tr("Название товара (необязательно)", "Product title (optional)"), key="ct_manual_title")
+                manual_buyer, manual_card = st.columns(2)
+                with manual_buyer:
+                    manual_buyer_price = st.number_input(tr("Цена покупателя, ₽ (0 — пропустить)", "Buyer price, ₽ (0 to skip)"), min_value=0.0, value=0.0, step=1.0, key="ct_manual_buyer_price")
+                with manual_card:
+                    manual_card_price = st.number_input(tr("Цена Ozon Карты, ₽ (0 — пропустить)", "Ozon Card price, ₽ (0 to skip)"), min_value=0.0, value=0.0, step=1.0, key="ct_manual_card_price")
+                manual_original_price = st.number_input(tr("Старая цена, ₽ (необязательно)", "Original price, ₽ (optional)"), min_value=0.0, value=0.0, step=1.0, key="ct_manual_original_price")
+                manual_source_note = st.text_input(tr("Примечание (необязательно)", "Note (optional)"), key="ct_manual_source_note")
+                manual_submit = st.form_submit_button(tr("Сохранить ручное наблюдение", "Save manual observation"), type="primary", width="stretch")
+            if manual_submit:
+                if not _ct_normalize_sku(manual_url):
+                    st.error(tr("Укажи корректный SKU или HTTPS-ссылку на карточку Ozon.", "Enter a valid SKU or HTTPS Ozon product URL."))
+                elif _ct_save_manual_observation(manual_url, manual_title, manual_buyer_price, manual_card_price, manual_original_price, manual_source_note):
+                    st.success(tr("Ручная цена сохранена в локальную историю.", "Manual price saved to local history."))
+                else:
+                    st.warning(tr("Укажи хотя бы одну цену больше нуля.", "Enter at least one price greater than zero."))
+'''
+    if app.count(manual_ui_anchor) != 1:
+        raise SystemExit("Could not uniquely locate tracker UI insertion point.")
+    app = app.replace(manual_ui_anchor, "\\n" + manual_ui + manual_ui_anchor, 1)
+    app = app.replace('"availability", "collected_at",\\n            ]].copy()', '"availability", "collected_at", "source",\\n            ]].copy()', 1)
+    app = app.replace('"collected_at": tr("Последняя проверка", "Last checked"),', '"collected_at": tr("Последняя проверка", "Last checked"),\\n                "source": tr("Источник", "Source"),', 1)
+    app = app.replace('                ct_fig = go.Figure()', '                st.dataframe(ct_hist_df[["collected_at", "current_price", "card_price", "source", "source_note"]], width="stretch", hide_index=True)\\n                ct_fig = go.Figure()', 1)
+
     app = app.replace(
         old_open,
         "            with _open_ozon_product_page(req_html, timeout=12) as resp_h:",
@@ -328,8 +429,8 @@ def main() -> None:
         compile(built_app, "app.py", "exec")
         if "_open_ozon_product_page(req_html, timeout=12)" not in built_app:
             raise SystemExit("HTTPS redirect handler was not wired into the product-page fallback.")
-        if built_app.count('APP_VERSION = "1.5.17"') != 1:
-            raise SystemExit("Built application does not report internal version 1.5.17.")
+        if built_app.count('APP_VERSION = "1.5.18"') != 1:
+            raise SystemExit("Built application does not report internal version 1.5.18.")
         if 'APP_VERSION = "1.5.10"' in built_app:
             raise SystemExit("Built application still contains the old internal version.")
 
@@ -339,7 +440,7 @@ def main() -> None:
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
         "release_notes": (
-            "v1.5.17: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
+            "v1.5.18: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
             "HTML redirect hop/final response; URLs are query-redacted. Continues upgrading "
             "same-site HTTP Location targets to HTTPS; rejects "
             "off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot "
@@ -347,14 +448,14 @@ def main() -> None:
             "Tracker and isolated local SQLite price history."
         ),
         "release_notes_ru": (
-            "v1.5.17: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
+            "v1.5.18: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
             "ответа; параметры запросов в журнал не записываются. Переходы на HTTP для "
             "доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные "
             "редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 "
             "сохранены."
         ),
         "release_notes_en": (
-            "v1.5.17: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
+            "v1.5.18: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
             "HTML redirect hop/final response; URLs are query-redacted. Upgrades same-site "
             "HTTP Location targets to HTTPS, rejects off-site/"
             "unsafe redirects, and does not bypass anti-bot restrictions. Preserves all "

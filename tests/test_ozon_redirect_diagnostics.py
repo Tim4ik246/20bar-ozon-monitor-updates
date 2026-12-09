@@ -1,0 +1,137 @@
+"""Unit tests for the generated Ozon redirect handler and safe diagnostics."""
+from __future__ import annotations
+
+import ast
+import contextlib
+import io
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+
+def load_redirect_helpers():
+    builder = ast.parse(Path("build_v1_5_11.py").read_text(encoding="utf-8"))
+    assignment = next(
+        node for node in builder.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "REDIRECT_HELPER"
+                for target in node.targets)
+    )
+    source = ast.literal_eval(assignment.value)
+    namespace = {"urllib": urllib}
+    exec(compile(source, "generated_ozon_redirect_helpers.py", "exec"), namespace)
+    return namespace
+
+
+def test_http_307_location_is_upgraded_and_logged_without_query():
+    helpers = load_redirect_helpers()
+    handler = helpers["_OzonHttpsRedirectHandler"]()
+    request = urllib.request.Request("https://www.ozon.ru/product/3721968841/")
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        redirected = handler.redirect_request(
+            request, None, 307, "Temporary Redirect", {},
+            "http://www.ozon.ru/product/3721968841/?session_secret=do-not-log",
+        )
+    assert redirected.full_url == (
+        "https://www.ozon.ru/product/3721968841/?session_secret=do-not-log"
+    )
+    log = output.getvalue()
+    assert "redirect status=307" in log
+    assert "https://www.ozon.ru/product/3721968841/" in log
+    assert "session_secret" not in log
+    assert "do-not-log" not in log
+
+
+def test_external_redirect_is_rejected():
+    helpers = load_redirect_helpers()
+    handler = helpers["_OzonHttpsRedirectHandler"]()
+    request = urllib.request.Request("https://www.ozon.ru/product/3721968841/")
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            handler.redirect_request(
+                request, None, 307, "Temporary Redirect", {},
+                "https://example.com/collect",
+            )
+        except urllib.error.HTTPError as error:
+            assert error.code == 307
+            assert "Rejected unsafe Ozon redirect" in error.reason
+        else:
+            raise AssertionError("External redirect was not rejected")
+
+
+def test_credentials_and_unexpected_ports_are_rejected():
+    helpers = load_redirect_helpers()
+    handler = helpers["_OzonHttpsRedirectHandler"]()
+    request = urllib.request.Request("https://www.ozon.ru/product/1/")
+    for location in (
+        "https://user:pass@www.ozon.ru/product/1/",
+        "https://www.ozon.ru:8443/product/1/",
+    ):
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                handler.redirect_request(
+                    request, None, 302, "Found", {}, location
+                )
+            except urllib.error.HTTPError:
+                pass
+            else:
+                raise AssertionError(f"Unsafe redirect was not rejected: {location}")
+
+
+def test_non_https_initial_request_is_rejected():
+    helpers = load_redirect_helpers()
+    request = urllib.request.Request("http://www.ozon.ru/product/1/")
+    try:
+        helpers["_open_ozon_product_page"](request)
+    except ValueError as error:
+        assert "HTTPS Ozon URL" in str(error)
+    else:
+        raise AssertionError("Non-HTTPS initial URL was accepted")
+
+
+def test_final_response_status_url_and_content_type_are_logged(monkeypatch=None):
+    helpers = load_redirect_helpers()
+
+    class FakeResponse:
+        status = 200
+        headers = {"Content-Type": "text/html; charset=utf-8"}
+
+        def geturl(self):
+            return "https://www.ozon.ru/product/3721968841/?private=value"
+
+        def getcode(self):
+            return self.status
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            assert timeout == 12
+            return FakeResponse()
+
+    original = urllib.request.build_opener
+    urllib.request.build_opener = lambda *handlers: FakeOpener()
+    try:
+        request = urllib.request.Request("https://www.ozon.ru/product/3721968841/")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            response = helpers["_open_ozon_product_page"](request, timeout=12)
+        assert response.status == 200
+        log = output.getvalue()
+        assert "final response status=200" in log
+        assert "content_type=text/html" in log
+        assert "private=value" not in log
+    finally:
+        urllib.request.build_opener = original
+
+
+if __name__ == "__main__":
+    for check in (
+        test_http_307_location_is_upgraded_and_logged_without_query,
+        test_external_redirect_is_rejected,
+        test_credentials_and_unexpected_ports_are_rejected,
+        test_non_https_initial_request_is_rejected,
+        test_final_response_status_url_and_content_type_are_logged,
+    ):
+        check()
+    print("Ozon redirect diagnostics tests passed.")

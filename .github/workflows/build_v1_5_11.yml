@@ -33,7 +33,7 @@ jobs:
       - name: Test Ozon redirect safety and diagnostics
         run: python tests/test_ozon_redirect_diagnostics.py
 
-      - name: Build v1.5.11 update package and manifest
+      - name: Build v1.5.12 diagnostic package and manifest
         run: python build_v1_5_11.py
 
       - name: Validate generated update package and manifest
@@ -65,7 +65,7 @@ jobs:
               assert '_ozon_diag_url' in app
               assert '[Ozon HTTP] redirect status=' in app
               assert 'final response status=' in app
-          print(f"Validated v1.5.11; SHA-256={digest}")
+          print(f"Validated v1.5.12; SHA-256={digest}")
           PY
 
       - name: Publish update ZIP and manifest to main
@@ -77,7 +77,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Release files are already current."
           else
-            git commit -m "Publish 20BAR Ozon Monitor v1.5.11 update"
+            git commit -m "Publish 20BAR Ozon Monitor v1.5.12 update"
             git push
           fi
 

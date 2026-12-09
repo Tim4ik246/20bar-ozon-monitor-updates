@@ -1,7 +1,7 @@
 {
   "version": "1.5.8",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "7cd177b122bad0c8064c4985d52f71f29ad6e2849edf5f1a4bf4fd900f1fcf5d",
+  "sha256": "244c1b2a0a961d2387d2b772d3eff649e2ccbf7fa669a51def17e0444b529291",
   "release_notes": "v1.5.8: Adds a manual Ozon Competitor Tracker page with isolated local SQLite price history; retains WBLink lookup and live Ozon buyer/Ozon Card price checks. Ozon access restrictions are respected; no automatic polling or bypass is included.",
   "release_notes_ru": "v1.5.8: Добавлена страница ручного мониторинга конкурентов Ozon с отдельной локальной историей цен SQLite; сохранены поиск WBLink и проверка цены витрины/Ozon Карты. Ограничения Ozon соблюдаются; фонового сбора и обхода блокировок нет.",
   "release_notes_en": "v1.5.8: Adds a manual Ozon Competitor Tracker page with isolated local SQLite price history; retains WBLink lookup and live Ozon buyer/Ozon Card price checks. Ozon access restrictions are respected; no automatic polling or bypass is included."

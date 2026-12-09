@@ -30,6 +30,9 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Test Ozon redirect safety and diagnostics
+        run: python tests/test_ozon_redirect_diagnostics.py
+
       - name: Build v1.5.11 update package and manifest
         run: python build_v1_5_11.py
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the 20BAR Ozon Monitor v1.5.15 response-header diagnostic update from the pinned v1.5.10 package.
+"""Build the 20BAR Ozon Monitor v1.5.16 response-header diagnostic update from the pinned v1.5.10 package.
 
 This release only changes the public product-page redirect handling:
 - redirects remain restricted to ozon.ru / www.ozon.ru;
@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = "Tim4ik246/20bar-ozon-monitor-updates"
 SOURCE_VERSION = "1.5.10"
-NEW_VERSION = "1.5.15"
+NEW_VERSION = "1.5.16"
 SOURCE_SHA256 = "df2df0fd8cc0c4c1e85e4e7d811a7ece07d6fb8daaf4ed54aea2eeba22137df9"
 FILES = {
     "app.py", "update_utils.py", "requirements.txt",
@@ -55,6 +55,33 @@ def _ozon_safe_response_headers(headers):
             clean = " ".join(str(value).split())[:240]
             parts.append(f"{name}={clean}")
     return "; ".join(parts) if parts else "<no-allowlisted-headers>"
+
+
+
+def _ozon_api_payload_summary(payload):
+    """Log only public JSON response shape, never payload contents."""
+    if not isinstance(payload, dict):
+        print(f"[Ozon API] payload type={type(payload).__name__}")
+        return
+    states = payload.get("widgetStates")
+    count = len(states) if isinstance(states, dict) else 0
+    keys = ",".join(sorted(str(key)[:48] for key in payload.keys())[:12])
+    print(f"[Ozon API] payload keys={keys or '<none>'} widget_states={count} seo_present={isinstance(payload.get('seo'), dict)}")
+
+
+def _open_ozon_api_response(request, timeout=8):
+    """Open public JSON endpoint normally and log safe response metadata."""
+    try:
+        response = urllib.request.urlopen(request, timeout=timeout)
+    except urllib.error.HTTPError as exc:
+        content_type = exc.headers.get("Content-Type", "<missing>") if exc.headers else "<missing>"
+        print(f"[Ozon API] error status={exc.code} url={_ozon_diag_url(exc.url)} content_type={content_type.split(';', 1)[0]}")
+        if exc.headers:
+            print(f"[Ozon API] error headers status={exc.code} safe={_ozon_safe_response_headers(exc.headers)}")
+        raise
+    content_type = response.headers.get("Content-Type", "<missing>")
+    print(f"[Ozon API] response status={getattr(response, 'status', response.getcode())} url={_ozon_diag_url(response.geturl())} content_type={content_type.split(';', 1)[0]}")
+    return response
 
 
 class _OzonHttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -207,9 +234,9 @@ def main() -> None:
             "Expected exactly one APP_VERSION = 1.5.10 in the pinned source; "
             f"found {app.count(version_anchor)}. Refusing to publish."
         )
-    app = app.replace(version_anchor, 'APP_VERSION = "1.5.15"', 1)
-    if app.count('APP_VERSION = "1.5.15"') != 1:
-        raise SystemExit("Internal application version was not set to 1.5.15.")
+    app = app.replace(version_anchor, 'APP_VERSION = "1.5.16"', 1)
+    if app.count('APP_VERSION = "1.5.16"') != 1:
+        raise SystemExit("Internal application version was not set to 1.5.16.")
 
     old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
     if app.count(old_open) != 1:
@@ -226,6 +253,56 @@ def main() -> None:
         "            with _open_ozon_product_page(req_html, timeout=12) as resp_h:",
         1,
     )
+
+    # Instrument only the JSON product-card request, not catalog search.
+    product_start = app.find("def fetch_ozon_public_card(sku_or_url: str) -> dict:")
+    product_end = app.find("\ndef _extract_search_tiles_recursive", product_start)
+    if product_start < 0 or product_end < 0:
+        raise SystemExit("Could not isolate fetch_ozon_public_card for safe API diagnostics.")
+    product_func = app[product_start:product_end]
+    old_api_open = (
+        "        with urllib.request.urlopen(req, timeout=8) as resp:\n"
+        "            payload = json.loads(resp.read().decode(\"utf-8\", errors=\"replace\"))"
+    )
+    if product_func.count(old_api_open) != 1:
+        raise SystemExit("Expected exactly one JSON API request in fetch_ozon_public_card.")
+    new_api_open = (
+        "        with _open_ozon_api_response(req, timeout=8) as resp:\n"
+        "            payload = json.loads(resp.read().decode(\"utf-8\", errors=\"replace\"))\n"
+        "        _ozon_api_payload_summary(payload)"
+    )
+    product_func = product_func.replace(old_api_open, new_api_open, 1)
+    api_except = (
+        "    except urllib.error.HTTPError as exc:\n"
+        "        result[\"live_status\"] = \"blocked\" if exc.code in (403, 429) else \"error\""
+    )
+    if product_func.count(api_except) != 1:
+        raise SystemExit("Could not uniquely locate JSON API HTTPError handler.")
+    parsed_summary = (
+        "        print(\n"
+        "            f\"[Ozon API] parsed title={bool(result.get('title'))} \"\n"
+        "            f\"price={bool(result.get('current_price'))} \"\n"
+        "            f\"card_price={bool(result.get('ozon_card_price'))} \"\n"
+        "            f\"old_price={bool(result.get('old_price'))}\"\n"
+        "        )\n"
+    )
+    product_func = product_func.replace(api_except, parsed_summary + api_except, 1)
+    generic_except = (
+        "    except Exception as exc:\n"
+        "        result[\"live_status\"] = \"error\""
+    )
+    if product_func.count(generic_except) != 1:
+        raise SystemExit("Could not uniquely locate JSON API generic exception handler.")
+    product_func = product_func.replace(
+        generic_except,
+        "    except Exception as exc:\n"
+        "        print(f\"[Ozon API] parse/request exception type={type(exc).__name__}\")\n"
+        "        result[\"live_status\"] = \"error\"",
+        1,
+    )
+    app = app[:product_start] + product_func + app[product_end:]
+
+
     compile(app, "app.py", "exec")
     members["app.py"] = app.encode("utf-8")
 
@@ -243,8 +320,8 @@ def main() -> None:
         compile(built_app, "app.py", "exec")
         if "_open_ozon_product_page(req_html, timeout=12)" not in built_app:
             raise SystemExit("HTTPS redirect handler was not wired into the product-page fallback.")
-        if built_app.count('APP_VERSION = "1.5.15"') != 1:
-            raise SystemExit("Built application does not report internal version 1.5.15.")
+        if built_app.count('APP_VERSION = "1.5.16"') != 1:
+            raise SystemExit("Built application does not report internal version 1.5.16.")
         if 'APP_VERSION = "1.5.10"' in built_app:
             raise SystemExit("Built application still contains the old internal version.")
 
@@ -254,21 +331,21 @@ def main() -> None:
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
         "release_notes": (
-            "v1.5.15: Logs each Ozon redirect hop and final response using query-redacted "
+            "v1.5.16: Logs each Ozon redirect hop and final response using query-redacted "
             "URLs. Continues upgrading same-site HTTP Location targets to HTTPS; rejects "
             "off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot "
             "restrictions. Preserves all v1.5.10 features, including the manual Competitor "
             "Tracker and isolated local SQLite price history."
         ),
         "release_notes_ru": (
-            "v1.5.15: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
+            "v1.5.16: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
             "ответа; параметры запросов в журнал не записываются. Переходы на HTTP для "
             "доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные "
             "редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 "
             "сохранены."
         ),
         "release_notes_en": (
-            "v1.5.15: Logs each Ozon redirect hop and final response using query-redacted "
+            "v1.5.16: Logs each Ozon redirect hop and final response using query-redacted "
             "URLs; upgrades same-site HTTP Location targets to HTTPS, rejects off-site/"
             "unsafe redirects, and does not bypass anti-bot restrictions. Preserves all "
             "v1.5.10 features."

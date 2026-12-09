@@ -1,4 +1,4 @@
-name: Build 20BAR Ozon Monitor v1.5.9
+name: Build 20BAR Ozon Monitor v1.5.10
 
 on:
   workflow_dispatch:
@@ -6,13 +6,13 @@ on:
     branches:
       - main
     paths:
-      - "build_v1_5_9.py"
+      - "build_v1_5_10.py"
       - ".github/workflows/build_v1_5_9.yml"
   pull_request:
     branches:
       - main
     paths:
-      - "build_v1_5_9.py"
+      - "build_v1_5_10.py"
       - ".github/workflows/build_v1_5_9.yml"
 
 permissions:
@@ -30,8 +30,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Build v1.5.9 update package and manifest
-        run: python build_v1_5_9.py
+      - name: Build v1.5.10 update package and manifest
+        run: python build_v1_5_10.py
 
       - name: Validate generated update package and manifest
         run: |
@@ -45,7 +45,7 @@ jobs:
           manifest_path = Path("latest.json")
           assert archive.is_file(), "Update ZIP was not generated"
           manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-          assert manifest["version"] == "1.5.9", manifest.get("version")
+          assert manifest["version"] == "1.5.10", manifest.get("version")
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           assert manifest["sha256"] == digest, "Manifest SHA-256 does not match ZIP"
           with zipfile.ZipFile(archive) as zf:
@@ -55,7 +55,7 @@ jobs:
                   "Run_20BAR.bat", "Update_20BAR.ps1"
               }, zf.namelist()
               compile(zf.read("app.py").decode("utf-8"), "app.py", "exec")
-          print(f"Validated v1.5.9; SHA-256={digest}")
+          print(f"Validated v1.5.10; SHA-256={digest}")
           PY
 
       - name: Publish update ZIP and manifest to main
@@ -67,14 +67,14 @@ jobs:
           if git diff --cached --quiet; then
             echo "Release files are already current."
           else
-            git commit -m "Publish 20BAR Ozon Monitor v1.5.9 update"
+            git commit -m "Publish 20BAR Ozon Monitor v1.5.10 update"
             git push
           fi
 
       - name: Upload generated files for verification
         uses: actions/upload-artifact@v4
         with:
-          name: 20BAR-Ozon-Monitor-v1.5.9
+          name: 20BAR-Ozon-Monitor-v1.5.10
           path: |
             20BAR_Ozon_Monitor_Update.zip
             latest.json

@@ -1454,6 +1454,28 @@ def _scan_json_for_ozon_fields(obj: object, result: dict) -> None:
             _scan_json_for_ozon_fields(item, result)
 
 
+def _ozon_http_error_detail(stage: str, exc: urllib.error.HTTPError) -> str:
+    """Describe the failed public request and safe redirect metadata for diagnostics."""
+    detail = f"{stage}: HTTP {exc.code}"
+    location = ""
+    try:
+        location = str(exc.headers.get("Location") or "").strip() if exc.headers else ""
+    except Exception:
+        location = ""
+    if location:
+        try:
+            target = urllib.parse.urlsplit(urllib.parse.urljoin(exc.geturl(), location))
+            host = target.hostname or "unknown-host"
+            path = target.path or "/"
+            # Deliberately omit query strings and fragments: redirect URLs may contain tokens.
+            detail += f" (redirect target: {host}{path[:100]})"
+        except Exception:
+            detail += " (redirect target present but could not be parsed)"
+    else:
+        detail += " (no Location header)"
+    return detail[:180]
+
+
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_ozon_public_card(sku_or_url: str) -> dict:
     """Best-effort public Ozon listing read (no CAPTCHA/anti-bot bypass)."""
@@ -1544,10 +1566,10 @@ def fetch_ozon_public_card(sku_or_url: str) -> dict:
                         pass
     except urllib.error.HTTPError as exc:
         result["live_status"] = "blocked" if exc.code in (403, 429) else "error"
-        result["error"] = f"HTTP {exc.code}"
+        result["error"] = _ozon_http_error_detail("Ozon API", exc)
     except Exception as exc:
         result["live_status"] = "error"
-        result["error"] = str(exc)[:80]
+        result["error"] = f"Ozon API: {str(exc)[:65]}"
 
     if result["live_status"] not in ("blocked", "invalid") and not result["current_price"]:
         try:
@@ -1583,11 +1605,11 @@ def fetch_ozon_public_card(sku_or_url: str) -> dict:
                         result["current_price"] = _clean_price_number(offer.get("price"))
         except urllib.error.HTTPError as exc:
             result["live_status"] = "blocked" if exc.code in (403, 429) else "error"
-            result["error"] = f"HTTP {exc.code}"
+            result["error"] = _ozon_http_error_detail("Ozon product page", exc)
         except Exception as exc:
             if not result["current_price"]:
                 result["live_status"] = "error"
-                result["error"] = f"HTML fallback: {str(exc)[:65]}"
+                result["error"] = f"Ozon product page: {str(exc)[:55]}"
 
     if not result["availability"] and result["current_price"]:
         result["availability"] = "in_stock"

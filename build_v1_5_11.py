@@ -640,26 +640,24 @@ def main() -> None:
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
         "release_notes": (
-            "v1.5.20: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
-            "HTML redirect hop/final response; URLs are query-redacted. Continues upgrading "
-            "same-site HTTP Location targets to HTTPS; rejects "
-            "off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot "
-            "restrictions. Preserves all v1.5.10 features, including the manual Competitor "
-            "Tracker and isolated local SQLite price history."
+            "v1.5.20: Integrates a long-lived Playwright browser worker using ordinary Microsoft Edge, "
+            "per-product browser contexts, Ozon's price-state and buy-box selectors, JSON-LD, "
+            "original-price markup, explicit out-of-stock text and stock-count parsing. "
+            "Ambiguous prices are rejected. No stealth, proxy, user-agent spoofing, CAPTCHA "
+            "workarounds or anti-bot bypasses are included. Preserves isolated local SQLite history."
         ),
         "release_notes_ru": (
-            "v1.5.20: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
-            "ответа; параметры запросов в журнал не записываются. Переходы на HTTP для "
-            "доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные "
-            "редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 "
-            "сохранены."
+            "v1.5.20: Интегрирован долгоживущий процесс Playwright на обычном Microsoft Edge, "
+            "отдельный контекст для каждой карточки, извлечение из price-state, блоков цены, "
+            "JSON-LD и явных признаков отсутствия товара. Неоднозначные цены отклоняются. "
+            "Нет stealth-настроек, прокси, подмены User-Agent или обхода антибот-защиты. "
+            "История SQLite остаётся изолированной."
         ),
         "release_notes_en": (
-            "v1.5.20: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
-            "HTML redirect hop/final response; URLs are query-redacted. Upgrades same-site "
-            "HTTP Location targets to HTTPS, rejects off-site/"
-            "unsafe redirects, and does not bypass anti-bot restrictions. Preserves all "
-            "v1.5.10 features."
+            "v1.5.20: Integrates a long-lived ordinary Edge Playwright worker, per-product contexts, "
+            "Ozon price-state and buy-box selectors, JSON-LD, original-price markup and explicit "
+            "stock indicators. Ambiguous prices are rejected. No stealth, proxy, user-agent "
+            "spoofing, CAPTCHA workarounds or anti-bot bypasses. SQLite history remains isolated."
         ),
     }
     Path("latest.json").write_text(

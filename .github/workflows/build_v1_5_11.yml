@@ -1,4 +1,4 @@
-name: Build 20BAR Ozon Monitor v1.5.19
+name: Build 20BAR Ozon Monitor v1.5.20
 
 on:
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
       - name: Test Ozon redirect safety and diagnostics
         run: python tests/test_ozon_redirect_diagnostics.py
 
-      - name: Build v1.5.19 diagnostic package and manifest
+      - name: Build v1.5.20 diagnostic package and manifest
         run: python build_v1_5_11.py
 
       - name: Validate generated update package and manifest
@@ -47,7 +47,7 @@ jobs:
           archive = Path("20BAR_Ozon_Monitor_Update.zip")
           manifest = json.loads(Path("latest.json").read_text(encoding="utf-8"))
           assert archive.is_file()
-          assert manifest["version"] == "1.5.19"
+          assert manifest["version"] == "1.5.20"
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           assert manifest["sha256"] == digest
           with zipfile.ZipFile(archive) as zf:
@@ -62,12 +62,15 @@ jobs:
               assert "_open_ozon_api_response(req, timeout=8)" in app
               assert "_fetch_ozon_product_with_playwright(sku)" in app
               assert "channel=\"msedge\"" in app
+              assert "class _OzonPlaywrightWorker" in app
+              assert 'data-widget="webBuyBox"' in app
+              assert "result[\'availability\'] = \'in_stock\'" not in app
               assert "--disable-blink-features" not in app
               assert "playwright>=1.50,<2" in zf.read("requirements.txt").decode("utf-8")
               assert "[Ozon API] payload keys=" in app
               assert "[Ozon API] parsed title=" in app
               assert "class _OzonHttpsRedirectHandler" in app
-              assert app.count('APP_VERSION = "1.5.19"') == 1
+              assert app.count('APP_VERSION = "1.5.20"') == 1
               assert 'APP_VERSION = "1.5.10"' not in app
               assert '_ozon_diag_url' in app
               assert '[Ozon HTTP] redirect status=' in app
@@ -75,7 +78,7 @@ jobs:
               assert '[Ozon HTTP] final error headers status=' in app
               assert '_ozon_safe_response_headers' in app
               assert 'final response status=' in app
-          print(f"Validated v1.5.19; SHA-256={digest}")
+          print(f"Validated v1.5.20; SHA-256={digest}")
           PY
 
       - name: Publish update ZIP and manifest to main
@@ -87,14 +90,14 @@ jobs:
           if git diff --cached --quiet; then
             echo "Release files are already current."
           else
-            git commit -m "Publish 20BAR Ozon Monitor v1.5.19 update"
+            git commit -m "Publish 20BAR Ozon Monitor v1.5.20 update"
             git push
           fi
 
       - name: Upload generated files for verification
         uses: actions/upload-artifact@v4
         with:
-          name: 20BAR-Ozon-Monitor-v1.5.19
+          name: 20BAR-Ozon-Monitor-v1.5.20
           path: |
             20BAR_Ozon_Monitor_Update.zip
             latest.json

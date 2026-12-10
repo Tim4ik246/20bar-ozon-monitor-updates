@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the 20BAR Ozon Monitor v1.5.19 JSON API diagnostic update from the pinned v1.5.10 package.
+"""Build the 20BAR Ozon Monitor v1.5.20 JSON API diagnostic update from the pinned v1.5.10 package.
 
 This release adds safe diagnostics for the Ozon JSON API redirect destination and HTML product-page fallback:
 - redirects remain restricted to ozon.ru / www.ozon.ru;
@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = "Tim4ik246/20bar-ozon-monitor-updates"
 SOURCE_VERSION = "1.5.10"
-NEW_VERSION = "1.5.19"
+NEW_VERSION = "1.5.20"
 SOURCE_SHA256 = "df2df0fd8cc0c4c1e85e4e7d811a7ece07d6fb8daaf4ed54aea2eeba22137df9"
 FILES = {
     "app.py", "update_utils.py", "requirements.txt",
@@ -205,84 +205,211 @@ def _open_ozon_product_page(request, timeout=12):
 
 
 PLAYWRIGHT_HELPER = r'''
+import atexit
+import json
+import queue
+import re
+import threading
+from decimal import Decimal, InvalidOperation
+
+
 def _ozon_playwright_clean_price(value):
+    """Parse one RUB amount without guessing or concatenating unrelated numbers."""
     if value is None or isinstance(value, bool):
         return None
-    raw = re.sub(r"[^0-9,.]", "", str(value)).replace(",", ".")
-    try:
-        number = float(raw)
-    except (TypeError, ValueError):
+    raw = str(value).strip().replace("\u00a0", " ").replace("\u202f", " ")
+    raw = raw.replace("₽", "").replace("руб.", "").replace("RUB", "").strip()
+    raw = re.sub(r"(?<=\d)[\s](?=\d)", "", raw).replace(",", ".")
+    if not re.fullmatch(r"\d+(?:\.\d{1,2})?", raw):
         return None
-    return int(round(number)) if 10 <= number <= 100000000 else None
+    try:
+        amount = Decimal(raw)
+    except (InvalidOperation, ValueError):
+        return None
+    if amount < Decimal("10") or amount > Decimal("100000000"):
+        return None
+    if amount != amount.to_integral_value():
+        return None
+    return int(amount)
 
 
-def _ozon_playwright_extract(html, price_state=None, price_box_text=""):
-    found = {"title": "", "current_price": None, "ozon_card_price": None, "old_price": None}
+def _ozon_playwright_prices_in_ruble_text(text):
+    values = []
+    for line in str(text or "").splitlines():
+        if "₽" not in line:
+            continue
+        for match in re.finditer(r"(?<!\d)(\d[\d\s\u00a0\u202f]*(?:[,.]\d{1,2})?)\s*₽", line):
+            price = _ozon_playwright_clean_price(match.group(1))
+            if price is not None and price not in values:
+                values.append(price)
+    return values
+
+
+def _ozon_playwright_jsonld_price(html):
+    scripts = re.findall(
+        r"<script[^>]*type=['\"]application/ld\+json['\"][^>]*>(.*?)</script>",
+        html or "", re.I | re.S
+    )
+    candidates = []
+    def walk(node):
+        if isinstance(node, list):
+            for item in node:
+                walk(item)
+        elif isinstance(node, dict):
+            node_type = node.get("@type")
+            product_node = node_type == "Product" or (
+                isinstance(node_type, list) and "Product" in node_type
+            )
+            if product_node:
+                offers = node.get("offers")
+                offer_list = offers if isinstance(offers, list) else [offers]
+                for offer in offer_list:
+                    if not isinstance(offer, dict):
+                        continue
+                    currency = str(offer.get("priceCurrency") or "").upper()
+                    if currency not in ("", "RUB"):
+                        continue
+                    price = _ozon_playwright_clean_price(offer.get("price"))
+                    if price is not None and price not in candidates:
+                        candidates.append(price)
+            if "@graph" in node:
+                walk(node["@graph"])
+    for raw in scripts:
+        try:
+            walk(json.loads(raw.strip()))
+        except (TypeError, ValueError):
+            continue
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _ozon_playwright_extract(html, price_state=None, price_box_text="", old_price_text="", body_text=""):
+    found = {
+        "title": "", "current_price": None, "ozon_card_price": None,
+        "old_price": None, "out_of_stock": False, "stock_count": None,
+    }
     if price_state:
         try:
             state = json.loads(price_state) if isinstance(price_state, str) else price_state
             if isinstance(state, dict):
                 found["current_price"] = _ozon_playwright_clean_price(state.get("price"))
                 found["ozon_card_price"] = _ozon_playwright_clean_price(state.get("cardPrice"))
-                found["old_price"] = _ozon_playwright_clean_price(state.get("originalPrice") or state.get("oldPrice"))
+                found["old_price"] = _ozon_playwright_clean_price(
+                    state.get("originalPrice") or state.get("oldPrice")
+                )
         except (TypeError, ValueError):
             pass
-    if not found["current_price"]:
-        scripts = re.findall(r"<script[^>]*type=['\"]application/ld\+json['\"][^>]*>(.*?)</script>", html or "", re.I | re.S)
-        for raw in scripts:
-            try:
-                data = json.loads(raw.strip())
-            except (TypeError, ValueError):
-                continue
-            entries = data if isinstance(data, list) else [data]
-            for entry in entries:
-                if not isinstance(entry, dict):
-                    continue
-                offers = entry.get("offers")
-                offers = offers if isinstance(offers, list) else [offers]
-                for offer in offers:
-                    if not isinstance(offer, dict):
-                        continue
-                    currency = str(offer.get("priceCurrency") or "").upper()
-                    if currency and currency != "RUB":
-                        continue
-                    price = _ozon_playwright_clean_price(offer.get("price"))
-                    if price:
-                        found["current_price"] = price
-                        break
-                if found["current_price"]:
-                    break
-            if found["current_price"]:
-                break
-    if not found["current_price"] and price_box_text:
-        amounts = []
-        for line in str(price_box_text).splitlines():
-            if "₽" in line:
-                price = _ozon_playwright_clean_price(line)
-                if price and price not in amounts:
-                    amounts.append(price)
-        if len(amounts) == 1:
-            found["current_price"] = amounts[0]
+    if found["current_price"] is None:
+        found["current_price"] = _ozon_playwright_jsonld_price(html)
+    if found["current_price"] is None:
+        box_prices = _ozon_playwright_prices_in_ruble_text(price_box_text)
+        if len(box_prices) == 1:
+            found["current_price"] = box_prices[0]
+    if found["old_price"] is None:
+        old_prices = _ozon_playwright_prices_in_ruble_text(old_price_text)
+        if len(old_prices) == 1:
+            found["old_price"] = old_prices[0]
+    body = str(body_text or "")
+    found["out_of_stock"] = any(
+        phrase in body.lower()
+        for phrase in ("этот товар закончился", "товар закончился", "узнать о поступлении")
+    )
+    stock_match = re.search(r"Осталось\s+(?:всего\s+)?(\d+)\s*(?:шт|штук)", body, re.I)
+    if stock_match:
+        try:
+            found["stock_count"] = int(stock_match.group(1))
+        except (TypeError, ValueError):
+            pass
     return found
 
 
-def _fetch_ozon_product_with_playwright(sku, timeout_ms=18000):
-    try:
-        from playwright.sync_api import sync_playwright
-    except ImportError:
-        print("[Ozon Playwright] unavailable: Playwright dependency is not installed")
-        return {"current_price": None}
-    browser = None
-    try:
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(channel="msedge", headless=True)
-            page = browser.new_page()
-            response = page.goto(f"https://www.ozon.ru/product/{sku}/", wait_until="domcontentloaded", timeout=timeout_ms)
+class _OzonPlaywrightWorker:
+    """One long-lived ordinary Edge process; all Playwright calls stay on its owner thread."""
+    def __init__(self):
+        self.jobs = queue.Queue()
+        self.ready = threading.Event()
+        self.startup_error = None
+        self.thread = threading.Thread(target=self._serve, name="20bar-ozon-playwright", daemon=True)
+        self.thread.start()
+        self.ready.wait(30)
+
+    def _serve(self):
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(channel="msedge", headless=True)
+                self.ready.set()
+                while True:
+                    job = self.jobs.get()
+                    if job is None:
+                        break
+                    try:
+                        job["result"] = self._fetch(browser, job["sku"])
+                    except Exception as exc:
+                        print(f"[Ozon Playwright] request unavailable: {type(exc).__name__}")
+                        job["result"] = {"current_price": None}
+                    finally:
+                        job["event"].set()
+                browser.close()
+        except Exception as exc:
+            self.startup_error = type(exc).__name__
+            self.ready.set()
+            print(f"[Ozon Playwright] browser startup unavailable: {self.startup_error}")
+            while True:
+                job = self.jobs.get()
+                if job is None:
+                    break
+                job["result"] = {"current_price": None}
+                job["event"].set()
+
+    def submit(self, sku, timeout=35):
+        if not self.ready.wait(30):
+            print("[Ozon Playwright] browser startup timed out")
+            return {"current_price": None}
+        if self.startup_error:
+            return {"current_price": None}
+        job = {"sku": sku, "event": threading.Event(), "result": None}
+        self.jobs.put(job)
+        if not job["event"].wait(timeout):
+            print("[Ozon Playwright] product request timed out")
+            return {"current_price": None}
+        return job["result"] or {"current_price": None}
+
+    @staticmethod
+    def _fetch(browser, sku):
+        target_url = f"https://www.ozon.ru/product/{sku}/"
+        context = browser.new_context(
+            viewport={"width": 1920, "height": 1080},
+            locale="ru-RU",
+        )
+        try:
+            page = context.new_page()
+            def route_resources(route):
+                if route.request.resource_type in ("image", "media"):
+                    route.abort()
+                else:
+                    route.continue_()
+            page.route("**/*", route_resources)
+            response = page.goto(target_url, wait_until="domcontentloaded", timeout=18000)
             status = response.status if response is not None else None
             if status is not None and status >= 400:
                 print(f"[Ozon Playwright] response status={status}; no price accepted")
                 return {"current_price": None}
-            html = page.content()
+            try:
+                page.locator('[id*="state-webPrice"], [data-widget="webPrice"]').first.wait_for(
+                    state="attached", timeout=6000
+                )
+            except Exception:
+                pass
+            try:
+                title = (page.title() or "").replace(
+                    " - купить в интернет-магазине OZON", ""
+                ).split(" - купить")[0].strip()
+            except Exception:
+                title = ""
+            try:
+                body_text = page.locator("body").inner_text(timeout=3000)
+            except Exception:
+                body_text = ""
             state_raw = None
             try:
                 state_locator = page.locator('[id*="state-webPrice"]').first
@@ -290,32 +417,74 @@ def _fetch_ozon_product_with_playwright(sku, timeout_ms=18000):
                     state_raw = state_locator.get_attribute("data-state")
             except Exception:
                 pass
-            price_box = ""
+            price_box_text = ""
+            for selector in (
+                '[data-widget="webPrice"]',
+                '[data-widget="webBuyBox"]',
+                '[id*="webPrice"]',
+                'div[class*="price"]',
+            ):
+                try:
+                    locator = page.locator(selector).first
+                    if locator.count():
+                        candidate = locator.inner_text(timeout=2000)
+                        if "₽" in candidate:
+                            price_box_text = candidate
+                            break
+                except Exception:
+                    continue
+            old_price_text = ""
             try:
-                price_locator = page.locator('[data-widget="webPrice"]').first
-                if price_locator.count():
-                    price_box = price_locator.inner_text(timeout=2500)
+                old_locator = page.locator(
+                    's, del, [class*="strike"], [class*="original"], [style*="line-through"]'
+                )
+                old_candidates = []
+                for index in range(min(old_locator.count(), 8)):
+                    candidate = old_locator.nth(index).inner_text(timeout=1000)
+                    if "₽" in candidate:
+                        old_candidates.append(candidate)
+                if old_candidates:
+                    old_price_text = "\n".join(old_candidates)
             except Exception:
                 pass
-            data = _ozon_playwright_extract(html, state_raw, price_box)
-            if data.get("current_price"):
-                try:
-                    data["title"] = (page.title() or "").replace(" - купить в интернет-магазине OZON", "").split(" - купить")[0].strip()
-                except Exception:
-                    pass
-                print("[Ozon Playwright] extracted price from structured/widget data")
+            data = _ozon_playwright_extract(
+                page.content(), state_raw, price_box_text, old_price_text, body_text
+            )
+            data["title"] = title
+            data["response_status"] = status
+            if data["out_of_stock"]:
+                print("[Ozon Playwright] product page explicitly indicates out of stock")
+            if data["current_price"] is not None:
+                print("[Ozon Playwright] extracted price from validated product data")
             else:
                 print(f"[Ozon Playwright] no unambiguous product price; response_status={status}")
             return data
-    except Exception as exc:
-        print(f"[Ozon Playwright] request unavailable: {type(exc).__name__}")
-        return {"current_price": None}
-    finally:
-        if browser is not None:
-            try:
-                browser.close()
-            except Exception:
-                pass
+        finally:
+            context.close()
+
+
+_ozon_playwright_worker = None
+_ozon_playwright_worker_lock = threading.Lock()
+
+
+def _fetch_ozon_product_with_playwright(sku):
+    global _ozon_playwright_worker
+    with _ozon_playwright_worker_lock:
+        if _ozon_playwright_worker is None:
+            _ozon_playwright_worker = _OzonPlaywrightWorker()
+        worker = _ozon_playwright_worker
+    return worker.submit(sku)
+
+
+def _shutdown_ozon_playwright_worker():
+    worker = _ozon_playwright_worker
+    if worker is not None and worker.thread.is_alive():
+        worker.jobs.put(None)
+        worker.thread.join(timeout=4)
+
+
+atexit.register(_shutdown_ozon_playwright_worker)
+
 '''
 
 def get_bytes(url: str) -> bytes:
@@ -362,9 +531,9 @@ def main() -> None:
             "Expected exactly one APP_VERSION = 1.5.10 in the pinned source; "
             f"found {app.count(version_anchor)}. Refusing to publish."
         )
-    app = app.replace(version_anchor, 'APP_VERSION = "1.5.19"', 1)
-    if app.count('APP_VERSION = "1.5.19"') != 1:
-        raise SystemExit("Internal application version was not set to 1.5.17.")
+    app = app.replace(version_anchor, 'APP_VERSION = "1.5.20"', 1)
+    if app.count('APP_VERSION = "1.5.20"') != 1:
+        raise SystemExit("Internal application version was not set to 1.5.20.")
 
     old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
     if app.count(old_open) != 1:
@@ -401,7 +570,8 @@ def main() -> None:
         "                if browser_data.get(field) is not None and browser_data.get(field) != '':\n"
         "                    result[field] = browser_data[field]\n"
         "            result['source_label'] = 'Live ozon.ru · Playwright'\n"
-        "            result['availability'] = 'in_stock'\n"
+        "            if browser_data.get('out_of_stock'):\n"
+        "                result['availability'] = 'out_of_stock'\n"
         "            if result['old_price'] and result['old_price'] > result['current_price']:\n"
         "                result['discount_pct'] = round((result['old_price'] - result['current_price']) / result['old_price'] * 100)\n"
         "            print('[Ozon] Playwright parser returned a usable public product price')\n"
@@ -459,8 +629,8 @@ def main() -> None:
         compile(built_app, "app.py", "exec")
         if "_open_ozon_product_page(req_html, timeout=12)" not in built_app:
             raise SystemExit("HTTPS redirect handler was not wired into the product-page fallback.")
-        if built_app.count('APP_VERSION = "1.5.19"') != 1:
-            raise SystemExit("Built application does not report internal version 1.5.17.")
+        if built_app.count('APP_VERSION = "1.5.20"') != 1:
+            raise SystemExit("Built application does not report internal version 1.5.20.")
         if 'APP_VERSION = "1.5.10"' in built_app:
             raise SystemExit("Built application still contains the old internal version.")
 
@@ -470,26 +640,24 @@ def main() -> None:
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": sha256,
         "release_notes": (
-            "v1.5.19: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
-            "HTML redirect hop/final response; URLs are query-redacted. Continues upgrading "
-            "same-site HTTP Location targets to HTTPS; rejects "
-            "off-site redirects and unsafe URL forms. Does not bypass Ozon anti-bot "
-            "restrictions. Preserves all v1.5.10 features, including the manual Competitor "
-            "Tracker and isolated local SQLite price history."
+            "v1.5.20: Integrates a long-lived Playwright browser worker using ordinary Microsoft Edge, "
+            "per-product browser contexts, Ozon's price-state and buy-box selectors, JSON-LD, "
+            "original-price markup, explicit out-of-stock text and stock-count parsing. "
+            "Ambiguous prices are rejected. No stealth, proxy, user-agent spoofing, CAPTCHA "
+            "workarounds or anti-bot bypasses are included. Preserves isolated local SQLite history."
         ),
         "release_notes_ru": (
-            "v1.5.19: Добавлена безопасная диагностика каждого перехода Ozon и итогового "
-            "ответа; параметры запросов в журнал не записываются. Переходы на HTTP для "
-            "доменов Ozon по-прежнему переводятся на HTTPS. Внешние и небезопасные "
-            "редиректы отклоняются; обход антибот-защиты не выполняется. Функции v1.5.10 "
-            "сохранены."
+            "v1.5.20: Интегрирован долгоживущий процесс Playwright на обычном Microsoft Edge, "
+            "отдельный контекст для каждой карточки, извлечение из price-state, блоков цены, "
+            "JSON-LD и явных признаков отсутствия товара. Неоднозначные цены отклоняются. "
+            "Нет stealth-настроек, прокси, подмены User-Agent или обхода антибот-защиты. "
+            "История SQLite остаётся изолированной."
         ),
         "release_notes_en": (
-            "v1.5.19: Logs the redacted Location destination of JSON API HTTP errors, plus safe metadata for the public JSON product-data request and each "
-            "HTML redirect hop/final response; URLs are query-redacted. Upgrades same-site "
-            "HTTP Location targets to HTTPS, rejects off-site/"
-            "unsafe redirects, and does not bypass anti-bot restrictions. Preserves all "
-            "v1.5.10 features."
+            "v1.5.20: Integrates a long-lived ordinary Edge Playwright worker, per-product contexts, "
+            "Ozon price-state and buy-box selectors, JSON-LD, original-price markup and explicit "
+            "stock indicators. Ambiguous prices are rejected. No stealth, proxy, user-agent "
+            "spoofing, CAPTCHA workarounds or anti-bot bypasses. SQLite history remains isolated."
         ),
     }
     Path("latest.json").write_text(

@@ -287,8 +287,43 @@ def test_playwright_price_extraction_is_conservative():
     assert (result["current_price"], result["ozon_card_price"], result["old_price"]) == (1200,1100,1600)
 
 
+
+
+
+
+def test_full_playwright_parser_uses_long_lived_browser_and_safe_price_sources():
+    builder = ast.parse(Path("build_v1_5_11.py").read_text(encoding="utf-8"))
+    assignment = next(node for node in builder.body if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "PLAYWRIGHT_HELPER" for target in node.targets))
+    source = ast.literal_eval(assignment.value)
+    namespace = {}
+    exec(compile(source, "generated_ozon_playwright_helpers.py", "exec"), namespace)
+    clean = namespace["_ozon_playwright_clean_price"]
+    extract = namespace["_ozon_playwright_extract"]
+    assert clean("1 234 ₽") == 1234
+    assert clean("1 234,00 ₽") == 1234
+    assert clean("9 ₽") is None
+    assert clean("1.234") is None
+    assert extract("", None, "1 234 ₽")["current_price"] == 1234
+    assert extract("", None, "1 000 ₽\\n1 500 ₽")["current_price"] is None
+    state = extract("", {"price":"1200","cardPrice":"1100","originalPrice":"1600"})
+    assert (state["current_price"], state["ozon_card_price"], state["old_price"]) == (1200,1100,1600)
+    jsonld = '<script type="application/ld+json">{"@type":"Product","offers":{"price":"14999","priceCurrency":"RUB"}}</script>'
+    assert extract(jsonld)["current_price"] == 14999
+    ambiguous = '<script type="application/ld+json">{"@type":"Product","offers":[{"price":"14999","priceCurrency":"RUB"},{"price":"15999","priceCurrency":"RUB"}]}</script>'
+    assert extract(ambiguous)["current_price"] is None
+    assert extract("", None, "", "", "Этот товар закончился")["out_of_stock"] is True
+    assert "class _OzonPlaywrightWorker" in source
+    assert "threading.Thread" in source
+    assert "browser.new_context" in source
+    assert 'data-widget="webBuyBox"' in source
+    assert "--disable-blink-features" not in source
+    assert "proxy" not in source.lower()
+    assert "user_agent" not in source.lower()
+
 if __name__ == "__main__":
     for check in (
+        test_full_playwright_parser_uses_long_lived_browser_and_safe_price_sources,
         test_playwright_price_extraction_is_conservative,
         test_response_header_summary_is_allowlisted_and_redacted,
         test_api_payload_summary_does_not_log_payload_values,

@@ -570,8 +570,8 @@ def main() -> None:
         "                if browser_data.get(field) is not None and browser_data.get(field) != '':\n"
         "                    result[field] = browser_data[field]\n"
         "            result['source_label'] = 'Live ozon.ru · Playwright'\n"
-        "            if browser_data.get('out_of_stock'):
-        result['availability'] = 'out_of_stock'\n"
+        "            if browser_data.get('out_of_stock'):\n"
+        "                result['availability'] = 'out_of_stock'\n"
         "            if result['old_price'] and result['old_price'] > result['current_price']:\n"
         "                result['discount_pct'] = round((result['old_price'] - result['current_price']) / result['old_price'] * 100)\n"
         "            print('[Ozon] Playwright parser returned a usable public product price')\n"

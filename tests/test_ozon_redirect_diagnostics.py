@@ -287,24 +287,7 @@ def test_playwright_price_extraction_is_conservative():
     assert (result["current_price"], result["ozon_card_price"], result["old_price"]) == (1200,1100,1600)
 
 
-if __name__ == "__main__":
-    for check in (
-        test_full_playwright_parser_uses_long_lived_browser_and_safe_price_sources,
-        test_playwright_price_extraction_is_conservative,
-        test_response_header_summary_is_allowlisted_and_redacted,
-        test_api_payload_summary_does_not_log_payload_values,
-        test_api_response_logs_safe_metadata_only,
-        test_api_http_error_logs_redacted_location_destination,
-        test_http_307_location_is_upgraded_and_logged_without_query,
-        test_identical_self_redirect_stops_immediately_and_logs_safely,
-        test_same_https_path_redirect_stops_when_query_changes,
-        test_external_redirect_is_rejected,
-        test_credentials_and_unexpected_ports_are_rejected,
-        test_non_https_initial_request_is_rejected,
-        test_final_response_status_url_and_content_type_are_logged,
-    ):
-        check()
-    print("Ozon redirect diagnostics tests passed.")
+
 
 
 
@@ -337,3 +320,22 @@ def test_full_playwright_parser_uses_long_lived_browser_and_safe_price_sources()
     assert "--disable-blink-features" not in source
     assert "proxy" not in source.lower()
     assert "user_agent" not in source.lower()
+
+if __name__ == "__main__":
+    for check in (
+        test_full_playwright_parser_uses_long_lived_browser_and_safe_price_sources,
+        test_playwright_price_extraction_is_conservative,
+        test_response_header_summary_is_allowlisted_and_redacted,
+        test_api_payload_summary_does_not_log_payload_values,
+        test_api_response_logs_safe_metadata_only,
+        test_api_http_error_logs_redacted_location_destination,
+        test_http_307_location_is_upgraded_and_logged_without_query,
+        test_identical_self_redirect_stops_immediately_and_logs_safely,
+        test_same_https_path_redirect_stops_when_query_changes,
+        test_external_redirect_is_rejected,
+        test_credentials_and_unexpected_ports_are_rejected,
+        test_non_https_initial_request_is_rejected,
+        test_final_response_status_url_and_content_type_are_logged,
+    ):
+        check()
+    print("Ozon redirect diagnostics tests passed.")

@@ -533,7 +533,7 @@ def main() -> None:
         )
     app = app.replace(version_anchor, 'APP_VERSION = "1.5.20"', 1)
     if app.count('APP_VERSION = "1.5.20"') != 1:
-        raise SystemExit("Internal application version was not set to 1.5.17.")
+        raise SystemExit("Internal application version was not set to 1.5.20.")
 
     old_open = "            with urllib.request.urlopen(req_html, timeout=12) as resp_h:"
     if app.count(old_open) != 1:
@@ -630,7 +630,7 @@ def main() -> None:
         if "_open_ozon_product_page(req_html, timeout=12)" not in built_app:
             raise SystemExit("HTTPS redirect handler was not wired into the product-page fallback.")
         if built_app.count('APP_VERSION = "1.5.20"') != 1:
-            raise SystemExit("Built application does not report internal version 1.5.17.")
+            raise SystemExit("Built application does not report internal version 1.5.20.")
         if 'APP_VERSION = "1.5.10"' in built_app:
             raise SystemExit("Built application still contains the old internal version.")
 

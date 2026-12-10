@@ -62,6 +62,9 @@ jobs:
               assert "_open_ozon_api_response(req, timeout=8)" in app
               assert "_fetch_ozon_product_with_playwright(sku)" in app
               assert "channel=\"msedge\"" in app
+              assert "class _OzonPlaywrightWorker" in app
+              assert 'data-widget="webBuyBox"' in app
+              assert "result[\'availability\'] = \'in_stock\'" not in app
               assert "--disable-blink-features" not in app
               assert "playwright>=1.50,<2" in zf.read("requirements.txt").decode("utf-8")
               assert "[Ozon API] payload keys=" in app

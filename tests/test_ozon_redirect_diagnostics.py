@@ -289,6 +289,7 @@ def test_playwright_price_extraction_is_conservative():
 
 if __name__ == "__main__":
     for check in (
+        test_full_playwright_parser_uses_long_lived_browser_and_safe_price_sources,
         test_playwright_price_extraction_is_conservative,
         test_response_header_summary_is_allowlisted_and_redacted,
         test_api_payload_summary_does_not_log_payload_values,

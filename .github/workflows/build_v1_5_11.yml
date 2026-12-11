@@ -1,25 +1,24 @@
-name: Build 20BAR Ozon Monitor v1.5.20
+name: Validate 20BAR Ozon Monitor v1.5.21
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
     paths:
-      - "build_v1_5_11.py"
+      - "build_v1_5_21.py"
       - ".github/workflows/build_v1_5_11.yml"
   pull_request:
     branches:
       - main
     paths:
-      - "build_v1_5_11.py"
+      - "build_v1_5_21.py"
       - ".github/workflows/build_v1_5_11.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-update:
+  validate-update:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -30,13 +29,13 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Test Ozon redirect safety and diagnostics
-        run: python tests/test_ozon_redirect_diagnostics.py
+      - name: Compile release builder
+        run: python -m py_compile build_v1_5_21.py
 
-      - name: Build v1.5.20 diagnostic package and manifest
-        run: python build_v1_5_11.py
+      - name: Build v1.5.21 package
+        run: python build_v1_5_21.py
 
-      - name: Validate generated update package and manifest
+      - name: Validate generated update package and MPStats integration
         run: |
           python - <<'PY'
           import hashlib
@@ -47,9 +46,8 @@ jobs:
           archive = Path("20BAR_Ozon_Monitor_Update.zip")
           manifest = json.loads(Path("latest.json").read_text(encoding="utf-8"))
           assert archive.is_file()
-          assert manifest["version"] == "1.5.20"
-          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-          assert manifest["sha256"] == digest
+          assert manifest["version"] == "1.5.21"
+          assert manifest["sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
           with zipfile.ZipFile(archive) as zf:
               assert zf.testzip() is None
               assert set(zf.namelist()) == {
@@ -57,47 +55,27 @@ jobs:
                   "Run_20BAR.bat", "Update_20BAR.ps1"
               }
               app = zf.read("app.py").decode("utf-8")
+              requirements = zf.read("requirements.txt").decode("utf-8").lower()
               compile(app, "app.py", "exec")
-              assert "_open_ozon_product_page(req_html, timeout=12)" in app
-              assert "_open_ozon_api_response(req, timeout=8)" in app
-              assert "_fetch_ozon_product_with_playwright(sku)" in app
-              assert "channel=\"msedge\"" in app
-              assert "class _OzonPlaywrightWorker" in app
-              assert 'data-widget="webBuyBox"' in app
-              assert "result[\'availability\'] = \'in_stock\'" not in app
-              assert "--disable-blink-features" not in app
-              assert "playwright>=1.50,<2" in zf.read("requirements.txt").decode("utf-8")
-              assert "[Ozon API] payload keys=" in app
-              assert "[Ozon API] parsed title=" in app
-              assert "class _OzonHttpsRedirectHandler" in app
-              assert app.count('APP_VERSION = "1.5.20"') == 1
-              assert 'APP_VERSION = "1.5.10"' not in app
-              assert '_ozon_diag_url' in app
-              assert '[Ozon HTTP] redirect status=' in app
-              assert '[Ozon HTTP] redirect headers status=' in app
-              assert '[Ozon HTTP] final error headers status=' in app
-              assert '_ozon_safe_response_headers' in app
-              assert 'final response status=' in app
-          print(f"Validated v1.5.20; SHA-256={digest}")
+              assert 'APP_VERSION = "1.5.21"' in app
+              assert "load_mpstats_seller_rows" in app
+              assert "TRIM(CAST(" in app
+              assert "o_sellers_product" in app
+              assert 'str.casefold().eq("20bar")' in app
+              assert "final_price" in app and "ozon_card_price" in app
+              assert "competitor_parser" not in app
+              assert 'if nav_page == "competitor_overview"' not in app
+              assert 'elif nav_page == "competitor_price_history"' not in app
+              assert "class _OzonPlaywrightWorker" not in app
+              assert "_fetch_ozon_product_with_playwright" not in app
+              assert "playwright" not in requirements
+          print("Validated v1.5.21 MPStats dashboard package.")
           PY
-
-      - name: Publish update ZIP and manifest to main
-        if: github.ref == 'refs/heads/main'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add 20BAR_Ozon_Monitor_Update.zip latest.json
-          if git diff --cached --quiet; then
-            echo "Release files are already current."
-          else
-            git commit -m "Publish 20BAR Ozon Monitor v1.5.20 update"
-            git push
-          fi
 
       - name: Upload generated files for verification
         uses: actions/upload-artifact@v4
         with:
-          name: 20BAR-Ozon-Monitor-v1.5.20
+          name: 20BAR-Ozon-Monitor-v1.5.21-validation
           path: |
             20BAR_Ozon_Monitor_Update.zip
             latest.json

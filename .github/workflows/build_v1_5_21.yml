@@ -1,4 +1,4 @@
-name: Build 20BAR Ozon Monitor v1.5.21
+name: Build 20BAR Ozon Monitor v1.5.22
 
 on:
   workflow_dispatch:
@@ -6,13 +6,13 @@ on:
     branches:
       - main
     paths:
-      - "build_v1_5_21.py"
+      - "build_v1_5_22.py"
       - ".github/workflows/build_v1_5_21.yml"
   pull_request:
     branches:
       - main
     paths:
-      - "build_v1_5_21.py"
+      - "build_v1_5_22.py"
       - ".github/workflows/build_v1_5_21.yml"
 
 permissions:
@@ -31,10 +31,10 @@ jobs:
           python-version: "3.11"
 
       - name: Compile release builder
-        run: python -m py_compile build_v1_5_21.py
+        run: python -m py_compile build_v1_5_22.py
 
-      - name: Build v1.5.21 package
-        run: python build_v1_5_21.py
+      - name: Build v1.5.22 package
+        run: python build_v1_5_22.py
 
       - name: Validate generated update package and MPStats integration
         run: |
@@ -47,7 +47,7 @@ jobs:
           archive = Path("20BAR_Ozon_Monitor_Update.zip")
           manifest = json.loads(Path("latest.json").read_text(encoding="utf-8"))
           assert archive.is_file()
-          assert manifest["version"] == "1.5.21"
+          assert manifest["version"] == "1.5.22"
           assert manifest["sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
           with zipfile.ZipFile(archive) as zf:
               assert zf.testzip() is None
@@ -58,19 +58,20 @@ jobs:
               app = zf.read("app.py").decode("utf-8")
               requirements = zf.read("requirements.txt").decode("utf-8").lower()
               compile(app, "app.py", "exec")
-              assert 'APP_VERSION = "1.5.21"' in app
-              assert "load_mpstats_seller_rows" in app
-              assert "TRIM(CAST(" in app
+              assert 'APP_VERSION = "1.5.22"' in app
+              assert "load_mpstats_competitor_rows" in app
+              assert "WBLink" in app and "ozon_sku" in app
               assert "o_sellers_product" in app
-              assert 'str.casefold().eq("20bar")' in app
+              assert "competitor_monitoring" in app
+              assert "price_delta_pct_num" in app
+              assert '_seller_key"].eq("20bar")' in app
               assert "final_price" in app and "ozon_card_price" in app
               assert "competitor_parser" not in app
-              assert 'if nav_page == "competitor_overview"' not in app
-              assert 'elif nav_page == "competitor_price_history"' not in app
+              assert "competitor_overview" not in app
               assert "class _OzonPlaywrightWorker" not in app
               assert "_fetch_ozon_product_with_playwright" not in app
               assert "playwright" not in requirements
-          print("Validated v1.5.21 MPStats dashboard package.")
+          print("Validated v1.5.22 competitor comparison package.")
           PY
 
       - name: Publish update ZIP and manifest to main
@@ -82,14 +83,14 @@ jobs:
           if git diff --cached --quiet; then
             echo "Release files are already current."
           else
-            git commit -m "Publish 20BAR Ozon Monitor v1.5.21"
+            git commit -m "Publish 20BAR Ozon Monitor v1.5.22"
             git push
           fi
 
       - name: Upload generated files for verification
         uses: actions/upload-artifact@v4
         with:
-          name: 20BAR-Ozon-Monitor-v1.5.21
+          name: 20BAR-Ozon-Monitor-v1.5.22
           path: |
             20BAR_Ozon_Monitor_Update.zip
             latest.json

@@ -6,13 +6,13 @@ on:
     branches:
       - main
     paths:
-      - "build_v1_5_22.py"
+      - "build_v1_5_23.py"
       - ".github/workflows/build_v1_5_21.yml"
   pull_request:
     branches:
       - main
     paths:
-      - "build_v1_5_22.py"
+      - "build_v1_5_23.py"
       - ".github/workflows/build_v1_5_21.yml"
 
 permissions:
@@ -31,10 +31,10 @@ jobs:
           python-version: "3.11"
 
       - name: Compile release builder
-        run: python -m py_compile build_v1_5_22.py
+        run: python -m py_compile build_v1_5_23.py
 
       - name: Build v1.5.23 package
-        run: python build_v1_5_22.py
+        run: python build_v1_5_23.py
 
       - name: Validate generated update package and MPStats integration
         run: |
@@ -60,7 +60,9 @@ jobs:
               compile(app, "app.py", "exec")
               assert 'APP_VERSION = "1.5.23"' in app
               assert "load_mpstats_competitor_rows" in app
-              assert "WBLink" in app and "ozon_sku" in app
+              assert "SELECT * FROM o_sellers_product" in app
+          assert "WHERE TRIM(CAST(" in app
+          assert "WBLink AS w INNER JOIN o_sellers_product" not in app
               assert "o_sellers_product" in app
               assert "competitor_monitoring" in app
               assert "price_delta_pct_num" in app

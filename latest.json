@@ -1,8 +1,8 @@
 {
-  "version": "1.5.22",
+  "version": "1.5.23",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "10c332c120d20688f813704e0c5a7239056a1a07e5993da7784ffdb8e28187fa",
-  "release_notes": "v1.5.22: Adds a dedicated Competitor Monitoring page. Users select a 20BAR product and one of its own Ozon cards; competitor cards are joined through WBLink.ozon_sku = o_sellers_product.id and compared using ozon_card_price. final_price is reference-only. Our Monitor remains separate. Read-only; no scraping or database writes.",
-  "release_notes_ru": "v1.5.22: Добавлена отдельная страница мониторинга конкурентов. Пользователь выбирает товар 20BAR и одну из наших карточек Ozon; карточки конкурентов связываются через WBLink.ozon_sku = o_sellers_product.id и сравниваются по ozon_card_price. final_price отображается только справочно. Наш мониторинг остаётся отдельным. Только чтение, без парсинга и записи в БД.",
-  "release_notes_en": "v1.5.22: Adds a dedicated Competitor Monitoring page. Users select a 20BAR product and one of its own Ozon cards; competitor cards are joined through WBLink.ozon_sku = o_sellers_product.id and compared using ozon_card_price. final_price is reference-only. Our Monitor remains separate. Read-only; no scraping or database writes."
+  "sha256": "42eba7bd72a12dae677727e532ea0a1cfbc6ede05493367a5f3081edef703ca9",
+  "release_notes": "v1.5.23: Adds a dedicated Competitor Monitoring page. Users select a 20BAR product and one of its own Ozon cards; competitor cards are joined through WBLink.ozon_sku = o_sellers_product.id and compared using ozon_card_price. final_price is reference-only. Our Monitor remains separate. Read-only; no scraping or database writes.",
+  "release_notes_ru": "v1.5.23: Добавлена отдельная страница мониторинга конкурентов. Пользователь выбирает товар 20BAR и одну из наших карточек Ozon; карточки конкурентов связываются через WBLink.ozon_sku = o_sellers_product.id и сравниваются по ozon_card_price. final_price отображается только справочно. Наш мониторинг остаётся отдельным. Только чтение, без парсинга и записи в БД.",
+  "release_notes_en": "v1.5.23: Adds a dedicated Competitor Monitoring page. Users select a 20BAR product and one of its own Ozon cards; competitor cards are joined through WBLink.ozon_sku = o_sellers_product.id and compared using ozon_card_price. final_price is reference-only. Our Monitor remains separate. Read-only; no scraping or database writes."
 }

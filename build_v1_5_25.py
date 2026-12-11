@@ -479,16 +479,21 @@ def patch_app(app: str) -> str:
 
 
 
+
 def patch_update_utils(source: str) -> str:
     """Replace manifest retrieval with a cache-busting, no-cache request."""
-    source = source.replace("\\r\\n", "\\n")
-    imports = "import time\\nimport urllib.parse\\nimport urllib.request\\n"
-    future_match = re.search(r"(?m)^from __future__ import [^\\n]+$", source)
-    if future_match:
-        position = future_match.end()
-        source = source[:position] + "\\n" + imports + source[position:]
-    else:
-        source = imports + "\\n" + source
+    lines = source.splitlines()
+    future_index = next(
+        (i for i, line in enumerate(lines) if line.startswith("from __future__ import ")),
+        -1,
+    )
+    insert_at = future_index + 1 if future_index >= 0 else 0
+    lines[insert_at:insert_at] = [
+        "import time",
+        "import urllib.parse",
+        "import urllib.request",
+    ]
+    source = chr(10).join(lines) + chr(10)
 
     replacement = '''def fetch_update_manifest(manifest_url: str, timeout: int = 15) -> dict[str, Any]:
     """Fetch and validate the latest update manifest, bypassing CDN caches."""

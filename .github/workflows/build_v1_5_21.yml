@@ -47,7 +47,7 @@ jobs:
           archive = Path("20BAR_Ozon_Monitor_Update.zip")
           manifest = json.loads(Path("latest.json").read_text(encoding="utf-8"))
           assert archive.is_file()
-          assert manifest["version"] == "1.5.23"
+          assert manifest["version"] == "1.5.24"
           assert manifest["sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
           with zipfile.ZipFile(archive) as zf:
               assert zf.testzip() is None
@@ -58,7 +58,7 @@ jobs:
               app = zf.read("app.py").decode("utf-8")
               requirements = zf.read("requirements.txt").decode("utf-8").lower()
               compile(app, "app.py", "exec")
-              assert 'APP_VERSION = "1.5.23"' in app
+              assert 'APP_VERSION = "1.5.24"' in app
               assert "load_mpstats_competitor_rows" in app
               assert "SELECT * FROM o_sellers_product" in app
               assert "WHERE TRIM(CAST(" in app

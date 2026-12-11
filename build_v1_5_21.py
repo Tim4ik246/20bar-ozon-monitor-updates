@@ -231,6 +231,32 @@ def patch_app(app: str) -> str:
         raise SystemExit("Could not isolate the standalone competitor pages.")
     app = app[:start] + app[end:]
 
+    # Repoint the Home card to the integrated MPStats comparison instead of the removed parser pages.
+    app = replace_once(
+        app,
+        'tr("Мониторинг конкурентов", "Competitor Monitor")',
+        'tr("Цены конкурентов", "Competitor prices")',
+        "Home competitor card title",
+    )
+    app = replace_once(
+        app,
+        'tr(\n                "Отслеживание товаров из базы Product, карточек Ozon через WBLink, контроля снижения цены Ozon и архитектуры парсера.",\n                "Track products from Product, WBLink-mapped Ozon cards, automatic Ozon price-drop flags, and the collector architecture.",\n            )',
+        'tr(\n                "Сравнение карточек конкурентов из существующей базы MPStats в рекомендациях по цене.",\n                "Compare competitor listings from the existing MPStats database in Price recommendations.",\n            )',
+        "Home competitor card description",
+    )
+    app = replace_once(
+        app,
+        'tr("6 разделов · WBLink + Live Ozon", "6 sections · WBLink + Live Ozon")',
+        'tr("Источник: MPStats · o_sellers_product", "Source: MPStats · o_sellers_product")',
+        "Home competitor card source label",
+    )
+    app = replace_once(
+        app,
+        'args=("competitor_overview",),',
+        'args=("our_monitor",),',
+        "Home competitor card navigation target",
+    )
+
     # Replace public Ozon fetchers with disabled stubs so no page or future call can start a parser.
     app = replace_function(
         app,

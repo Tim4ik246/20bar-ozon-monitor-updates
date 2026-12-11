@@ -171,7 +171,7 @@ if nav_page == "competitor_monitoring":
         tr("Мониторинг конкурентов", "Competitor Monitoring"),
         tr(
             "Выберите товар 20BAR и конкретную нашу карточку Ozon. Все остальные карточки этого товара сравниваются с выбранной карточкой.",
-            "Select a 20BAR product and one of our Ozon cards. All other linked cards for that product are compared against the selected card.",
+            "Select a 20BAR product and one of our Ozon cards. All other MPStats cards for that product are compared against the selected card.",
         ),
     )
     if products.empty or "internal_id" not in products.columns:
@@ -529,9 +529,9 @@ def main() -> None:
         "version": NEW_VERSION,
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": archive_hash,
-        "release_notes": "v1.5.24: Adds a dedicated Competitor Monitoring page. Users select a 20BAR product and one of its own Ozon cards; competitor cards are joined through WBLink.ozon_sku = o_sellers_product.id and compared using ozon_card_price. final_price is reference-only. Our Monitor remains separate. Read-only; no scraping or database writes.",
-        "release_notes_ru": "v1.5.24: Добавлена отдельная страница мониторинга конкурентов. Пользователь выбирает товар 20BAR и одну из наших карточек Ozon; карточки конкурентов связываются через WBLink.ozon_sku = o_sellers_product.id и сравниваются по ozon_card_price. final_price отображается только справочно. Наш мониторинг остаётся отдельным. Только чтение, без парсинга и записи в БД.",
-        "release_notes_en": "v1.5.24: Adds a dedicated Competitor Monitoring page. Users select a 20BAR product and one of its own Ozon cards; competitor cards are joined through WBLink.ozon_sku = o_sellers_product.id and compared using ozon_card_price. final_price is reference-only. Our Monitor remains separate. Read-only; no scraping or database writes.",
+        "release_notes": "v1.5.24: Adds a dedicated Competitor Monitoring page. Users select a 20BAR product and one of its own Ozon cards; competitor cards are loaded directly from o_sellers_product by product and compared using ozon_card_price. The 20BAR card panel resolves WBLink.ozon_sku exactly to o_sellers_product.id to display the Ozon Card price. final_price is reference-only. Our Monitor remains separate. Read-only; no scraping or database writes.",
+        "release_notes_ru": "v1.5.24: Добавлена отдельная страница мониторинга конкурентов. Пользователь выбирает товар 20BAR и одну из наших карточек Ozon; карточки конкурентов загружаются напрямую из o_sellers_product по product и сравниваются по ozon_card_price. Для панели наших карточек цена Ozon Card загружается точным соответствием WBLink.ozon_sku = o_sellers_product.id. final_price отображается только справочно. Наш мониторинг остаётся отдельным. Только чтение, без парсинга и записи в БД.",
+        "release_notes_en": "v1.5.24: Adds a dedicated Competitor Monitoring page. Users select a 20BAR product and one of its own Ozon cards; competitor cards are loaded directly from o_sellers_product by product and compared using ozon_card_price. The 20BAR card panel resolves WBLink.ozon_sku exactly to o_sellers_product.id to display the Ozon Card price. final_price is reference-only. Our Monitor remains separate. Read-only; no scraping or database writes.",
     }
     Path("latest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Built v{NEW_VERSION}; SHA-256={archive_hash}")

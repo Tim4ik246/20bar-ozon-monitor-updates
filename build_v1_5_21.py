@@ -231,31 +231,30 @@ def patch_app(app: str) -> str:
         raise SystemExit("Could not isolate the standalone competitor pages.")
     app = app[:start] + app[end:]
 
-    # Repoint the Home card to the integrated MPStats comparison instead of the removed parser pages.
-    app = replace_once(
-        app,
-        'tr("Мониторинг конкурентов", "Competitor Monitor")',
-        'tr("Цены конкурентов", "Competitor prices")',
-        "Home competitor card title",
-    )
-    app = replace_once(
-        app,
-        'tr(\n                "Отслеживание товаров из базы Product, карточек Ozon через WBLink, контроля снижения цены Ozon и архитектуры парсера.",\n                "Track products from Product, WBLink-mapped Ozon cards, automatic Ozon price-drop flags, and the collector architecture.",\n            )',
-        'tr(\n                "Сравнение карточек конкурентов из существующей базы MPStats в рекомендациях по цене.",\n                "Compare competitor listings from the existing MPStats database in Price recommendations.",\n            )',
-        "Home competitor card description",
-    )
-    app = replace_once(
-        app,
-        'tr("6 разделов · WBLink + Live Ozon", "6 sections · WBLink + Live Ozon")',
-        'tr("Источник: MPStats · o_sellers_product", "Source: MPStats · o_sellers_product")',
-        "Home competitor card source label",
-    )
-    app = replace_once(
-        app,
-        'args=("competitor_overview",),',
-        'args=("our_monitor",),',
-        "Home competitor card navigation target",
-    )
+    # Replace the obsolete Home competitor card with a route to the integrated MPStats comparison.
+    home_card_pattern = re.compile(r"(?ms)^    with entry_right:\n.*?(?=^    home_products =)")
+    home_card = r'''    with entry_right:
+        with st.container(border=True):
+            st.markdown(f"**🔎 {tr('Цены конкурентов', 'Competitor prices')}**")
+            st.write(tr(
+                "Сравнение карточек конкурентов из существующей базы MPStats в рекомендациях по цене.",
+                "Compare competitor listings from the existing MPStats database in Price recommendations.",
+            ))
+            c_r1, c_r2 = st.columns([1.2, 1.4])
+            c_r1.caption(tr("Источник: MPStats · o_sellers_product", "Source: MPStats · o_sellers_product"))
+            with c_r2:
+                st.button(
+                    tr("Открыть мониторинг →", "Open monitoring →"),
+                    key="home_open_mpstats_competitors",
+                    on_click=go_to_page,
+                    args=("our_monitor",),
+                    width="stretch",
+                )
+
+'''
+    app, home_card_count = home_card_pattern.subn(lambda _match: home_card, app, count=1)
+    if home_card_count != 1:
+        raise SystemExit("Could not replace the obsolete Home competitor card.")
 
     # Replace public Ozon fetchers with disabled stubs so no page or future call can start a parser.
     app = replace_function(

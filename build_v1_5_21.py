@@ -199,7 +199,7 @@ def patch_app(app: str) -> str:
     if nav_count != 1:
         raise SystemExit("Could not replace the navigation page registry.")
 
-    competitor_items_pattern = re.compile(r"(?ms)^    competitor_items = \(\n.*?^\n    \)\n")
+    competitor_items_pattern = re.compile(r"(?ms)^    competitor_items = \(\n.*?^    \)\n")
     app, menu_count = competitor_items_pattern.subn("", app, count=1)
     if menu_count != 1:
         raise SystemExit("Could not remove the competitor navigation menu.")

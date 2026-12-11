@@ -61,8 +61,8 @@ jobs:
               assert 'APP_VERSION = "1.5.23"' in app
               assert "load_mpstats_competitor_rows" in app
               assert "SELECT * FROM o_sellers_product" in app
-          assert "WHERE TRIM(CAST(" in app
-          assert "WBLink AS w INNER JOIN o_sellers_product" not in app
+              assert "WHERE TRIM(CAST(" in app
+              assert "WBLink AS w INNER JOIN o_sellers_product" not in app
               assert "o_sellers_product" in app
               assert "competitor_monitoring" in app
               assert "price_delta_pct_num" in app

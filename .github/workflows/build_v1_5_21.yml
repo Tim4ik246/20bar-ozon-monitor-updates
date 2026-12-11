@@ -1,4 +1,4 @@
-name: Build 20BAR Ozon Monitor v1.5.23
+name: Build 20BAR Ozon Monitor v1.5.24
 
 on:
   workflow_dispatch:
@@ -6,13 +6,13 @@ on:
     branches:
       - main
     paths:
-      - "build_v1_5_23.py"
+      - "build_v1_5_24.py"
       - ".github/workflows/build_v1_5_21.yml"
   pull_request:
     branches:
       - main
     paths:
-      - "build_v1_5_23.py"
+      - "build_v1_5_24.py"
       - ".github/workflows/build_v1_5_21.yml"
 
 permissions:
@@ -31,10 +31,10 @@ jobs:
           python-version: "3.11"
 
       - name: Compile release builder
-        run: python -m py_compile build_v1_5_23.py
+        run: python -m py_compile build_v1_5_24.py
 
-      - name: Build v1.5.23 package
-        run: python build_v1_5_23.py
+      - name: Build v1.5.24 package
+        run: python build_v1_5_24.py
 
       - name: Validate generated update package and MPStats integration
         run: |
@@ -66,6 +66,10 @@ jobs:
               assert "o_sellers_product" in app
               assert "competitor_monitoring" in app
               assert "price_delta_pct_num" in app
+              assert "load_mpstats_ozon_card_prices" in app
+              assert "WBLink + MPStats" in app
+              assert "st.container(border=True)" in app
+              assert "st.dataframe(competitor_table" not in app
               assert '_seller_key"].eq("20bar")' in app
               assert "final_price" in app and "ozon_card_price" in app
               assert "competitor_parser" not in app
@@ -73,7 +77,7 @@ jobs:
               assert "class _OzonPlaywrightWorker" not in app
               assert "_fetch_ozon_product_with_playwright" not in app
               assert "playwright" not in requirements
-          print("Validated v1.5.23 competitor comparison package.")
+          print("Validated v1.5.24 competitor comparison package.")
           PY
 
       - name: Publish update ZIP and manifest to main
@@ -85,14 +89,14 @@ jobs:
           if git diff --cached --quiet; then
             echo "Release files are already current."
           else
-            git commit -m "Publish 20BAR Ozon Monitor v1.5.23"
+            git commit -m "Publish 20BAR Ozon Monitor v1.5.24"
             git push
           fi
 
       - name: Upload generated files for verification
         uses: actions/upload-artifact@v4
         with:
-          name: 20BAR-Ozon-Monitor-v1.5.23
+          name: 20BAR-Ozon-Monitor-v1.5.24
           path: |
             20BAR_Ozon_Monitor_Update.zip
             latest.json

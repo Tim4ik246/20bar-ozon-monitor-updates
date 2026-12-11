@@ -64,17 +64,18 @@ def load_mpstats_seller_rows(cache_key: str, _engine, product_code: str) -> tupl
         if "product" not in selected or "seller" not in selected:
             return pd.DataFrame(), "required_columns_missing"
 
+        quote = chr(96)
         select_sql = ", ".join(
-            f"\`{by_lower[name].replace('\`', '')}\` AS \`{name}\`"
+            f"{quote}{by_lower[name].replace(quote, '')}{quote} AS {quote}{name}{quote}"
             for name in selected
         )
-        product_sql = f"\`{product_col.replace('\`', '')}\`"
+        product_sql = f"{quote}{product_col.replace(quote, '')}{quote}"
         order_sql = ""
         if "final_price" in by_lower:
-            price_sql = f"\`{by_lower['final_price'].replace('\`', '')}\`"
+            price_sql = f"{quote}{by_lower['final_price'].replace(quote, '')}{quote}"
             order_sql = f" ORDER BY CAST({price_sql} AS DECIMAL(18,2)) ASC"
         query = text(
-            f"SELECT {select_sql} FROM \`o_sellers_product\` "
+            f"SELECT {select_sql} FROM {quote}o_sellers_product{quote} "
             f"WHERE TRIM(CAST({product_sql} AS CHAR)) = :product_code"
             f"{order_sql} LIMIT 500"
         )
@@ -314,7 +315,7 @@ def main() -> None:
         assert f'APP_VERSION = "{NEW_VERSION}"' in built_app
         assert "load_mpstats_seller_rows" in built_app
         assert "o_sellers_product" in built_app
-        assert 'seller.casefold().eq("20bar")' in built_app
+        assert 'str.casefold().eq("20bar")' in built_app
         assert "competitor_parser" not in built_app
         assert "class _OzonPlaywrightWorker" not in built_app
         assert "playwright" not in check.read("requirements.txt").decode("utf-8").lower()

@@ -1,8 +1,8 @@
 {
-  "version": "1.5.20",
+  "version": "1.5.21",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "8517272d96855b7738c0c9db441c0832e480ac0db3b83ce3da1f71c5076789bf",
-  "release_notes": "v1.5.20: Integrates a long-lived Playwright browser worker using ordinary Microsoft Edge, per-product browser contexts, Ozon's price-state and buy-box selectors, JSON-LD, original-price markup, explicit out-of-stock text and stock-count parsing. Ambiguous prices are rejected. No stealth, proxy, user-agent spoofing, CAPTCHA workarounds or anti-bot bypasses are included. Preserves isolated local SQLite history.",
-  "release_notes_ru": "v1.5.20: Интегрирован долгоживущий процесс Playwright на обычном Microsoft Edge, отдельный контекст для каждой карточки, извлечение из price-state, блоков цены, JSON-LD и явных признаков отсутствия товара. Неоднозначные цены отклоняются. Нет stealth-настроек, прокси, подмены User-Agent или обхода антибот-защиты. История SQLite остаётся изолированной.",
-  "release_notes_en": "v1.5.20: Integrates a long-lived ordinary Edge Playwright worker, per-product contexts, Ozon price-state and buy-box selectors, JSON-LD, original-price markup and explicit stock indicators. Ambiguous prices are rejected. No stealth, proxy, user-agent spoofing, CAPTCHA workarounds or anti-bot bypasses. SQLite history remains isolated."
+  "sha256": "a2bf72e15450b2883db2fa503c2322654e35314365e8f0c2fd0c8bcd8ada13d5",
+  "release_notes": "v1.5.21: Stops Ozon card/search parsers and removes standalone competitor pages. The pricing dashboard now reads existing MPStats o_sellers_product rows by exact 20BAR product code, distinguishes seller=20BAR from competitors, and displays final_price, ozon_card_price, stock, sales, revenue and listing details. Read-only; no new scraper or database writes.",
+  "release_notes_ru": "v1.5.21: Отключены парсеры карточек/поиска Ozon и удалены отдельные страницы конкурентов. Ценовой дашборд читает существующие строки MPStats o_sellers_product по точному коду товара 20BAR, отдельно показывает seller=20BAR и конкурентов, выводит final_price, ozon_card_price, остатки, продажи, выручку и данные карточек. Только чтение; новых парсеров и записей в БД нет.",
+  "release_notes_en": "v1.5.21: Stops Ozon card/search parsers and removes standalone competitor pages. The pricing dashboard reads existing MPStats o_sellers_product rows by exact 20BAR product code, separates seller=20BAR from competitors, and displays final_price, ozon_card_price, stock, sales, revenue and listing details. Read-only; no new scraper or database writes."
 }

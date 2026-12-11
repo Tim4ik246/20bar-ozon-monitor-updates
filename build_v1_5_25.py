@@ -477,16 +477,19 @@ def patch_app(app: str) -> str:
 
 
 
+
 def patch_update_utils(source: str) -> str:
     """Force each explicit manifest check to bypass intermediary HTTP caches."""
-    import_anchor = "import urllib.error\\nimport urllib.request\\n"
-    if source.count(import_anchor) != 1:
-        raise SystemExit("Could not locate update_utils imports for cache-bypass patch.")
-    source = source.replace(
-        import_anchor,
-        import_anchor + "import time\\nfrom urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit\\n",
-        1,
+    source = source.replace("\\r\\n", "\\n")
+    import_pattern = re.compile(r"(?m)^import urllib\\.request$")
+    source, import_count = import_pattern.subn(
+        "import urllib.request\\nimport time\\n"
+        "from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit",
+        source,
+        count=1,
     )
+    if import_count != 1:
+        raise SystemExit("Could not locate urllib.request import for cache-bypass patch.")
     old_request = '''    request = urllib.request.Request(
         url,
         headers={"User-Agent": "20BAR-Ozon-Monitor-Updater/1.0", "Accept": "application/json"},

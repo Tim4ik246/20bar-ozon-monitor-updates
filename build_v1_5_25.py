@@ -478,29 +478,26 @@ def patch_app(app: str) -> str:
 
 
 
+
 def patch_update_utils(source: str) -> str:
-    """Force each explicit manifest check to bypass intermediary HTTP caches."""
+    """Replace manifest retrieval with a cache-busting, no-cache request."""
     source = source.replace("\\r\\n", "\\n")
-    import_pattern = re.compile(r"(?m)^import urllib\\.request$")
-    source, import_count = import_pattern.subn(
-        "import urllib.request\\nimport time\\n"
-        "from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit",
-        source,
-        count=1,
-    )
-    if import_count != 1:
-        raise SystemExit("Could not locate urllib.request import for cache-bypass patch.")
-    old_request = '''    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": "20BAR-Ozon-Monitor-Updater/1.0", "Accept": "application/json"},
-    )
-'''
-    new_request = '''    # Raw GitHub is CDN-backed. Use a unique cache key for every manual check.
-    parts = urlsplit(url)
-    query = parse_qsl(parts.query, keep_blank_values=True)
+    imports = "import time\\nimport urllib.parse\\nimport urllib.request\\n"
+    future_match = re.search(r"(?m)^from __future__ import [^\\n]+$", source)
+    if future_match:
+        position = future_match.end()
+        source = source[:position] + "\\n" + imports + source[position:]
+    else:
+        source = imports + "\\n" + source
+
+    replacement = '''def fetch_update_manifest(manifest_url: str, timeout: int = 15) -> dict[str, Any]:
+    """Fetch and validate the latest update manifest, bypassing CDN caches."""
+    url = _require_https(manifest_url, "Manifest URL")
+    parts = urllib.parse.urlsplit(url)
+    query = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
     query.append(("_20bar_refresh", str(time.time_ns())))
-    fresh_url = urlunsplit(
-        (parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment)
+    fresh_url = urllib.parse.urlunsplit(
+        (parts.scheme, parts.netloc, parts.path, urllib.parse.urlencode(query), parts.fragment)
     )
     request = urllib.request.Request(
         fresh_url,
@@ -512,10 +509,34 @@ def patch_update_utils(source: str) -> str:
             "Expires": "0",
         },
     )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        payload = response.read(MAX_MANIFEST_BYTES + 1)
+    if len(payload) > MAX_MANIFEST_BYTES:
+        raise ValueError("Update manifest is unexpectedly large.")
+    try:
+        data = json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Update manifest is not valid UTF-8 JSON.") from exc
+    if not isinstance(data, dict):
+        raise ValueError("Update manifest must be a JSON object.")
+
+    version = str(data.get("version", "")).strip()
+    parse_version(version)
+    download_url = _require_https(data.get("download_url", ""), "Download URL")
+    sha256 = str(data.get("sha256", "")).strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", sha256):
+        raise ValueError("Manifest must contain a 64-character SHA-256 checksum.")
+
+    return {
+        "version": version,
+        "download_url": download_url,
+        "sha256": sha256,
+        "release_notes": str(data.get("release_notes", "")).strip(),
+        "release_notes_ru": str(data.get("release_notes_ru", "")).strip(),
+        "release_notes_en": str(data.get("release_notes_en", "")).strip(),
+    }
 '''
-    if source.count(old_request) != 1:
-        raise SystemExit("Could not locate fetch_update_manifest request block.")
-    source = source.replace(old_request, new_request, 1)
+    source = replace_function(source, "fetch_update_manifest", replacement)
     compile(source, "update_utils.py", "exec")
     if "_20bar_refresh" not in source or "no-cache, no-store" not in source:
         raise SystemExit("Manifest cache-bypass validation failed.")

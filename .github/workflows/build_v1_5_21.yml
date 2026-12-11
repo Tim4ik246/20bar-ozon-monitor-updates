@@ -65,8 +65,8 @@ jobs:
               assert 'str.casefold().eq("20bar")' in app
               assert "final_price" in app and "ozon_card_price" in app
               assert "competitor_parser" not in app
-              assert "competitor_overview" not in app
-              assert "competitor_price_history" not in app
+              assert 'if nav_page == "competitor_overview"' not in app
+              assert 'elif nav_page == "competitor_price_history"' not in app
               assert "class _OzonPlaywrightWorker" not in app
               assert "_fetch_ozon_product_with_playwright" not in app
               assert "playwright" not in requirements

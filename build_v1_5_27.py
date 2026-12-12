@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build v1.5.27: dedicated 20BAR competitor comparison page using WBLink and MPStats."""
+"""Build v1.5.27: redesign the 20BAR Home dashboard while preserving MPStats competitor monitoring."""
 from __future__ import annotations
 
 import hashlib
@@ -634,7 +634,7 @@ def patch_app(app: str) -> str:
         cursor: not-allowed !important;
       }
       button:focus-visible, [role="button"]:focus-visible {
-        outline: 3px solid #D18B00 !important;
+        outline: 3px solid #A86600 !important;
         outline-offset: 3px !important;
         box-shadow: 0 0 0 2px #FFFFFF !important;
       }
@@ -784,9 +784,9 @@ def main() -> None:
         "version": NEW_VERSION,
         "download_url": f"https://raw.githubusercontent.com/{REPO}/main/20BAR_Ozon_Monitor_Update.zip",
         "sha256": archive_hash,
-        "release_notes": "v1.5.24: Adds a dedicated Competitor Monitoring page. Users select a 20BAR product and one of its own Ozon cards; competitor cards are loaded directly from o_sellers_product by product and compared using ozon_card_price. The 20BAR card panel resolves WBLink.ozon_sku exactly to o_sellers_product.id to display the Ozon Card price. final_price is reference-only. Our Monitor remains separate. Read-only; no scraping or database writes.",
-        "release_notes_ru": "v1.5.24: Добавлена отдельная страница мониторинга конкурентов. Пользователь выбирает товар 20BAR и одну из наших карточек Ozon; карточки конкурентов загружаются напрямую из o_sellers_product по product и сравниваются по ozon_card_price. Для панели наших карточек цена Ozon Card загружается точным соответствием WBLink.ozon_sku = o_sellers_product.id. final_price отображается только справочно. Наш мониторинг остаётся отдельным. Только чтение, без парсинга и записи в БД.",
-        "release_notes_en": "v1.5.24: Adds a dedicated Competitor Monitoring page. Users select a 20BAR product and one of its own Ozon cards; competitor cards are loaded directly from o_sellers_product by product and compared using ozon_card_price. The 20BAR card panel resolves WBLink.ozon_sku exactly to o_sellers_product.id to display the Ozon Card price. final_price is reference-only. Our Monitor remains separate. Read-only; no scraping or database writes.",
+        "release_notes": "v1.5.27: Redesigns the Home dashboard with a four-metric overview, 14-day sales trend, stock attention panel, and 30-day product leaderboard. Preserves Our Monitor and the dedicated MPStats Competitor Monitoring page. Recorded sales value is Sale.price × Sale.quantity, not Ozon payout or profit. Read-only; no database writes.",
+        "release_notes_ru": "v1.5.27: Переработана главная панель: четыре ключевых показателя, динамика продаж за 14 дней, блок внимания по остаткам и рейтинг товаров за 30 полных дней. Сохранены Наш мониторинг и отдельная страница сравнения конкурентов MPStats. Сумма продаж рассчитывается как Sale.price × Sale.quantity и не является выплатой Ozon или прибылью. Только чтение, без записи в БД.",
+        "release_notes_en": "v1.5.27: Redesigns the Home dashboard with a four-metric overview, 14-day sales trend, stock attention panel, and 30-day product leaderboard. Preserves Our Monitor and the separate MPStats Competitor Monitoring page. Recorded sales value is Sale.price × Sale.quantity, not Ozon payout or profit. Read-only; no database writes.",
     }
     Path("latest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Built v{NEW_VERSION}; SHA-256={archive_hash}")

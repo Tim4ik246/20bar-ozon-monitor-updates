@@ -473,6 +473,75 @@ def patch_app(app: str) -> str:
         if token in app:
             raise SystemExit(f"Unexpected active parser code remains: {token}")
     app = app.replace("</style>", "\n      /* 20BAR brand refresh — shared visual system across every dashboard page */\n      :root, .stApp, [data-testid=\"stAppViewContainer\"] {\n        color-scheme: light !important;\n        --primary-color: #005132 !important;\n        --background-color: #F4F7F5 !important;\n        --secondary-background-color: #FFFFFF !important;\n        --text-color: #172923 !important;\n      }\n      [data-testid=\"stAppViewContainer\"], [data-testid=\"stMain\"], .main {\n        background: #F4F7F5 !important;\n        color: #172923 !important;\n      }\n      [data-testid=\"stHeader\"] {\n        background: rgba(244,247,245,.94) !important;\n        border-bottom: 1px solid #E5ECE8 !important;\n        backdrop-filter: blur(10px);\n      }\n      .block-container {\n        max-width: 1480px !important;\n        padding-top: 2.5rem !important;\n        padding-bottom: 3rem !important;\n      }\n      [data-testid=\"stMain\"] h1, [data-testid=\"stMain\"] h2,\n      [data-testid=\"stMain\"] h3, [data-testid=\"stMain\"] h4 {\n        color: #142B21 !important;\n        letter-spacing: -.025em !important;\n        font-weight: 680 !important;\n      }\n      .page-header-title {\n        font-size: 1.9rem !important;\n        color: #142B21 !important;\n        letter-spacing: -.035em !important;\n        font-weight: 750 !important;\n      }\n      .page-header-sub {\n        color: #60736A !important;\n        font-size: .92rem !important;\n        line-height: 1.55 !important;\n        max-width: 880px;\n      }\n      [data-testid=\"stSidebar\"], [data-testid=\"stSidebar\"] > div:first-child {\n        background: #073B2B !important;\n        border-right: 1px solid #174C3A !important;\n      }\n      [data-testid=\"stSidebar\"] [data-testid=\"stSidebarContent\"] {\n        padding: 1.15rem .85rem !important;\n      }\n      [data-testid=\"stSidebar\"] p, [data-testid=\"stSidebar\"] label,\n      [data-testid=\"stSidebar\"] [data-testid=\"stMarkdownContainer\"],\n      [data-testid=\"stSidebar\"] [data-testid=\"stMarkdownContainer\"] * {\n        color: #DCEBE3 !important;\n      }\n      [data-testid=\"stSidebar\"] h1, [data-testid=\"stSidebar\"] h2,\n      [data-testid=\"stSidebar\"] h3, [data-testid=\"stSidebar\"] strong {\n        color: #FFFFFF !important;\n      }\n      .sidebar-brand {\n        background: rgba(255,255,255,.07) !important;\n        border: 1px solid rgba(255,255,255,.12) !important;\n        border-radius: 15px !important;\n        padding: 14px 15px !important;\n        margin: 0 0 1.1rem !important;\n      }\n      .sidebar-brand-icon {\n        background: #005132 !important;\n        border: 1px solid rgba(255,255,255,.2) !important;\n        border-radius: 10px !important;\n      }\n      .sidebar-brand-text {\n        color: #FFFFFF !important;\n        font-size: 1.35rem !important;\n        font-weight: 800 !important;\n        letter-spacing: -.045em !important;\n      }\n      [data-testid=\"stSidebar\"] button {\n        border-radius: 10px !important;\n        min-height: 2.55rem !important;\n        font-weight: 600 !important;\n        transition: background .15s ease, border-color .15s ease !important;\n      }\n      [data-testid=\"stSidebar\"] button[kind=\"primary\"] {\n        background: #FFFFFF !important;\n        color: #075238 !important;\n        border: 1px solid #FFFFFF !important;\n        box-shadow: 0 2px 8px rgba(0,0,0,.08) !important;\n      }\n      [data-testid=\"stSidebar\"] button[kind=\"secondary\"] {\n        background: transparent !important;\n        color: #E5F0E9 !important;\n        border: 1px solid transparent !important;\n      }\n      [data-testid=\"stSidebar\"] button[kind=\"secondary\"]:hover {\n        background: rgba(255,255,255,.09) !important;\n        border-color: rgba(255,255,255,.12) !important;\n      }\n      [data-testid=\"stSidebar\"] [data-baseweb=\"select\"] > div,\n      [data-testid=\"stSidebar\"] [data-baseweb=\"input\"] > div,\n      [data-testid=\"stSidebar\"] input {\n        background: #104A36 !important;\n        border-color: #28644D !important;\n        color: #FFFFFF !important;\n        border-radius: 10px !important;\n      }\n      [data-testid=\"stSidebar\"] [data-testid=\"stCaptionContainer\"] *,\n      [data-testid=\"stSidebar\"] .stCaption { color: #A9C6B7 !important; }\n      [data-testid=\"stSidebar\"] hr { border-color: rgba(255,255,255,.13) !important; }\n      [data-testid=\"stMetric\"], .preview-kpi-card {\n        background: #FFFFFF !important;\n        border: 1px solid #E2EBE5 !important;\n        border-radius: 15px !important;\n        padding: 15px 17px !important;\n        box-shadow: 0 2px 8px rgba(20,55,38,.035) !important;\n      }\n      [data-testid=\"stMetric\"] label, [data-testid=\"stMetricLabel\"] {\n        color: #63766B !important;\n        font-weight: 600 !important;\n      }\n      [data-testid=\"stMetricValue\"] {\n        color: #153D2B !important;\n        font-weight: 750 !important;\n        letter-spacing: -.03em !important;\n      }\n      .preview-kpi-card { border-radius: 16px !important; padding: 17px !important; }\n      .preview-kpi-icon { border-radius: 12px !important; }\n      .preview-kpi-value { color: #153D2B !important; font-weight: 750 !important; }\n      [data-testid=\"stVerticalBlockBorderWrapper\"] {\n        background: #FFFFFF !important;\n        border: 1px solid #E2EBE5 !important;\n        border-radius: 16px !important;\n        box-shadow: 0 2px 9px rgba(20,55,38,.035) !important;\n      }\n      [data-testid=\"stExpander\"] {\n        border: 1px solid #E2EBE5 !important;\n        border-radius: 13px !important;\n        background: #FFFFFF !important;\n      }\n      [data-testid=\"stTabs\"] [role=\"tab\"] {\n        color: #60736A !important;\n        font-weight: 600 !important;\n      }\n      [data-testid=\"stTabs\"] [role=\"tab\"][aria-selected=\"true\"] {\n        color: #005132 !important;\n      }\n      [data-baseweb=\"tab-highlight\"] { background: #005132 !important; }\n      [data-testid=\"stMain\"] button[kind=\"primary\"] {\n        background: #005132 !important;\n        border: 1px solid #005132 !important;\n        color: #FFFFFF !important;\n        border-radius: 10px !important;\n        font-weight: 650 !important;\n      }\n      [data-testid=\"stMain\"] button[kind=\"primary\"]:hover {\n        background: #006641 !important;\n        border-color: #006641 !important;\n      }\n      [data-testid=\"stMain\"] button[kind=\"secondary\"] {\n        border-radius: 10px !important;\n        border-color: #D5E2DA !important;\n        color: #234C38 !important;\n      }\n      [data-baseweb=\"input\"] > div, [data-baseweb=\"select\"] > div,\n      [data-testid=\"stDateInput\"] input, [data-testid=\"stTextArea\"] textarea {\n        border-radius: 10px !important;\n        border-color: #D5E2DA !important;\n      }\n      [data-testid=\"stDataFrame\"] {\n        border: 1px solid #E2EBE5 !important;\n        border-radius: 12px !important;\n        overflow: hidden !important;\n      }\n      [data-testid=\"stAlert\"] { border-radius: 12px !important; }\n      [data-testid=\"stCaptionContainer\"], .stCaption {\n        color: #687B70 !important;\n      }\n      a { color: #006341 !important; }\n      a:hover { color: #003F2A !important; }\n      @media (max-width: 768px) {\n        .block-container { padding-top: 1.25rem !important; }\n        .page-header-title { font-size: 1.55rem !important; }\n      }\n" + "</style>", 1);
+    app = app.replace("</style>", """
+      /* 20BAR accessibility pass: explicit contrast for every Streamlit button state */
+      [data-testid="stMain"] button,
+      [data-testid="stSidebar"] button,
+      [role="dialog"] button,
+      [data-testid="stPopover"] button {
+        font-weight: 650 !important;
+        text-shadow: none !important;
+        opacity: 1 !important;
+      }
+      [data-testid="stMain"] button[kind="primary"],
+      [data-testid="stMain"] button[kind="primary"]:hover,
+      [data-testid="stMain"] button[kind="primary"]:focus,
+      [data-testid="stMain"] button[kind="primary"]:active {
+        background: #005132 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #005132 !important;
+      }
+      [data-testid="stMain"] button[kind="secondary"],
+      [data-testid="stMain"] button[kind="secondary"]:hover,
+      [data-testid="stMain"] button[kind="secondary"]:focus,
+      [data-testid="stMain"] button[kind="secondary"]:active {
+        background: #FFFFFF !important;
+        color: #17432F !important;
+        border: 1px solid #9BB5A6 !important;
+      }
+      [data-testid="stSidebar"] button[kind="primary"],
+      [data-testid="stSidebar"] button[kind="primary"]:hover,
+      [data-testid="stSidebar"] button[kind="primary"]:focus {
+        background: #FFFFFF !important;
+        color: #06452F !important;
+        border: 1px solid #FFFFFF !important;
+      }
+      [data-testid="stSidebar"] button[kind="secondary"],
+      [data-testid="stSidebar"] button[kind="secondary"]:hover,
+      [data-testid="stSidebar"] button[kind="secondary"]:focus {
+        background: #104A36 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #6F9A83 !important;
+      }
+      button:disabled, button[disabled],
+      [data-testid="stMain"] button:disabled,
+      [data-testid="stSidebar"] button:disabled {
+        background: #E8EEEA !important;
+        color: #53665B !important;
+        border: 1px solid #B9C9BF !important;
+        opacity: 1 !important;
+        cursor: not-allowed !important;
+      }
+      button:focus-visible, [role="button"]:focus-visible {
+        outline: 3px solid #D18B00 !important;
+        outline-offset: 3px !important;
+        box-shadow: 0 0 0 2px #FFFFFF !important;
+      }
+      @media (prefers-contrast: more) {
+        button, [role="button"] {
+          border-width: 2px !important;
+          text-decoration-thickness: 2px !important;
+        }
+      }
+      @media (forced-colors: active) {
+        button, [role="button"] {
+          border: 2px solid ButtonText !important;
+          color: ButtonText !important;
+          background: ButtonFace !important;
+          forced-color-adjust: auto !important;
+        }
+      }
+""" + "</style>", 1)
     compile(app, "app.py", "exec")
     return app
 

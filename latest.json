@@ -1,8 +1,8 @@
 {
-  "version": "1.5.27",
+  "version": "1.5.28",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "877826861a8667ced20d98d0be1dcefe2722aba69ba9629c30506d409ff49239",
-  "release_notes": "v1.5.27: Redesigns the Home dashboard with a four-metric overview, 14-day sales trend, stock attention panel, and 30-day product leaderboard. Preserves Our Monitor and the dedicated MPStats Competitor Monitoring page. Recorded sales value is Sale.price × Sale.quantity, not Ozon payout or profit. Read-only; no database writes.",
-  "release_notes_ru": "v1.5.27: Переработана главная панель: четыре ключевых показателя, динамика продаж за 14 дней, блок внимания по остаткам и рейтинг товаров за 30 полных дней. Сохранены Наш мониторинг и отдельная страница сравнения конкурентов MPStats. Сумма продаж рассчитывается как Sale.price × Sale.quantity и не является выплатой Ozon или прибылью. Только чтение, без записи в БД.",
-  "release_notes_en": "v1.5.27: Redesigns the Home dashboard with a four-metric overview, 14-day sales trend, stock attention panel, and 30-day product leaderboard. Preserves Our Monitor and the separate MPStats Competitor Monitoring page. Recorded sales value is Sale.price × Sale.quantity, not Ozon payout or profit. Read-only; no database writes."
+  "sha256": "a7586915db6d7f0bed071bd528f91b6d8251ce5473cc75ca674d73dd0330fa7a",
+  "release_notes": "v1.5.28: Redesigns the Home dashboard with a four-metric overview, 14-day sales trend, stock attention panel, and 30-day product leaderboard. Preserves Our Monitor and the dedicated MPStats Competitor Monitoring page. Recorded sales value is Sale.price × Sale.quantity, not Ozon payout or profit. Read-only; no database writes.",
+  "release_notes_ru": "v1.5.28: Переработана главная панель: четыре ключевых показателя, динамика продаж за 14 дней, блок внимания по остаткам и рейтинг товаров за 30 полных дней. Сохранены Наш мониторинг и отдельная страница сравнения конкурентов MPStats. Сумма продаж рассчитывается как Sale.price × Sale.quantity и не является выплатой Ozon или прибылью. Только чтение, без записи в БД.",
+  "release_notes_en": "v1.5.28: Redesigns the Home dashboard with a four-metric overview, 14-day sales trend, stock attention panel, and 30-day product leaderboard. Preserves Our Monitor and the separate MPStats Competitor Monitoring page. Recorded sales value is Sale.price × Sale.quantity, not Ozon payout or profit. Read-only; no database writes."
 }

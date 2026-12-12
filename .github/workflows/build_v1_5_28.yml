@@ -56,8 +56,7 @@ jobs:
               assert "Needs attention" in app
               assert "Best-selling products · Top 20 · 30 complete days" in app
               assert "top_rows = top_30_detail.head(20)" in app
-              assert "aria-selected=\\\"true\\\""
-              assert "Top products · 30 complete days" in app
+              assert 'aria-selected="true"' in app
               assert "_20bar_refresh" in updater
               assert "no-cache, no-store" in updater
           print("Validated v1.5.28 package, Home redesign, and manifest.")

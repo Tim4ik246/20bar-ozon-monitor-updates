@@ -1,0 +1,32 @@
+name: Inspect current app integration points
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/pricing-recommendations]
+    paths: [".github/workflows/inspect-pricing-app.yml"]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract current released app and print integration anchors
+        run: |
+          python - <<'PY'
+          import io, urllib.request, zipfile, re
+          url='https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip'
+          data=urllib.request.urlopen(url,timeout=90).read()
+          z=zipfile.ZipFile(io.BytesIO(data))
+          print('OUTER:', z.namelist())
+          inner=z.read('20BAR_Ozon_Monitor_Update.zip')
+          app=zipfile.ZipFile(io.BytesIO(inner)).read('app.py').decode()
+          lines=app.splitlines()
+          patterns=[r'APP_VERSION',r'st\.sidebar',r'page ==',r'our_monitor',r'competitor_monitoring',r'load_mpstats_competitor_rows',r'load.*product',r'SELECT.*Product',r'product_options',r'nav']
+          for pat in patterns:
+              hits=[i for i,l in enumerate(lines) if re.search(pat,l,re.I)]
+              print('\\n###',pat,'hits',hits[:20])
+              for i in hits[:4]:
+                  print('--- lines',i+1,'to',min(i+12,len(lines)))
+                  print('\\n'.join(f'{j+1}: {lines[j]}' for j in range(max(0,i-5),min(i+13,len(lines)))))
+          PY

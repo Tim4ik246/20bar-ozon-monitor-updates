@@ -1,7 +1,7 @@
-"""Conservative, read-only pricing analysis and local recommendation workflow for 20BAR.
+"""Conservative, read-only pricing analysis that produces text suggestions.
 
-This module never writes to the operational MySQL database. Persistent workflow
-records are stored in a separate local SQLite database supplied by the caller.
+This prototype performs no database writes, creates no local database, and
+never changes product prices or marketplace settings.
 """
 from __future__ import annotations
 

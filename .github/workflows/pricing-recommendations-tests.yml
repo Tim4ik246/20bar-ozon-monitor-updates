@@ -87,3 +87,15 @@ jobs:
               for i in range(start-1, min(end, len(lines))):
                   print(f"{i+1}: {lines[i]}")
           PY
+
+      - name: Inspect Product metadata query
+        run: |
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("20BAR_Ozon_Monitor_Update.zip") as z:
+              lines = z.read("app.py").decode("utf-8").splitlines()
+          for start, end in [(1834, 1855), (2206, 2280), (3022, 3107)]:
+              print(f"\n===== RANGE {start}-{end} =====")
+              for i in range(start-1, min(end, len(lines))):
+                  print(f"{i+1}: {lines[i]}")
+          PY

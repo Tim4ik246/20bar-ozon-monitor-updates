@@ -63,3 +63,15 @@ jobs:
               for i in range(start-1, min(end, len(lines))):
                   print(f"{i+1}: {lines[i]}")
           PY
+
+      - name: Print precise pricing integration context
+        run: |
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("20BAR_Ozon_Monitor_Update.zip") as z:
+              lines = z.read("app.py").decode("utf-8").splitlines()
+          for start, end in [(250, 310), (3411, 3470), (3515, 3600), (3595, 3645), (4900, 5140)]:
+              print(f"\n===== RANGE {start}-{end} =====")
+              for i in range(start-1, min(end, len(lines))):
+                  print(f"{i+1}: {lines[i]}")
+          PY

@@ -1,4 +1,4 @@
-name: Pricing recommendation tests
+name: Future pricing suggestion tests
 
 on:
   push:
@@ -17,85 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compile pricing module
-        run: python -m py_compile pricing_recommendations.py
-      - name: Run pricing tests
-        run: python -m unittest discover -s tests -p "test_pricing_recommendations.py" -v
-
-      - name: Inspect packaged app integration points
-        run: |
-          python - <<'PY'
-          import re, zipfile
-          with zipfile.ZipFile("20BAR_Ozon_Monitor_Update.zip") as z:
-              app = z.read("app.py").decode("utf-8")
-          lines = app.splitlines()
-          print("APP VERSION")
-          for i, line in enumerate(lines, 1):
-              if "APP_VERSION" in line:
-                  print(f"{i}: {line}")
-          print("\\nFUNCTIONS")
-          for i, line in enumerate(lines, 1):
-              if re.match(r"^(def|class) ", line):
-                  print(f"{i}: {line}")
-          terms = ("render_main_navigation", "nav_page", "st.sidebar", "settings", "APPDATA", "sqlite3.connect", "o_sellers_product", "def main")
-          print("\\nMATCH CONTEXT")
-          shown = set()
-          for i, line in enumerate(lines):
-              if any(term in line for term in terms):
-                  start, end = max(0, i-3), min(len(lines), i+7)
-                  if any(j in shown for j in range(start, end)):
-                      continue
-                  print(f"--- lines {start+1}-{end} ---")
-                  for j in range(start, end):
-                      print(f"{j+1}: {lines[j]}")
-                      shown.add(j)
-          PY
-
-      - name: Print integration sections for review
-        run: |
-          python - <<'PY'
-          import zipfile
-          with zipfile.ZipFile("20BAR_Ozon_Monitor_Update.zip") as z:
-              lines = z.read("app.py").decode("utf-8").splitlines()
-          ranges = [(1, 80), (250, 320), (3400, 3610), (3610, 3660), (4180, 4350), (4890, 5130)]
-          for start, end in ranges:
-              print(f"\\n===== APP.PY {start}-{end} =====")
-              for i in range(start-1, min(end, len(lines))):
-                  print(f"{i+1}: {lines[i]}")
-          PY
-
-      - name: Print precise pricing integration context
-        run: |
-          python - <<'PY'
-          import zipfile
-          with zipfile.ZipFile("20BAR_Ozon_Monitor_Update.zip") as z:
-              lines = z.read("app.py").decode("utf-8").splitlines()
-          for start, end in [(250, 310), (3411, 3470), (3515, 3600), (3595, 3645), (4900, 5140)]:
-              print(f"\n===== RANGE {start}-{end} =====")
-              for i in range(start-1, min(end, len(lines))):
-                  print(f"{i+1}: {lines[i]}")
-          PY
-
-      - name: Print data loading and recommendation context
-        run: |
-          python - <<'PY'
-          import zipfile
-          with zipfile.ZipFile("20BAR_Ozon_Monitor_Update.zip") as z:
-              lines = z.read("app.py").decode("utf-8").splitlines()
-          for start, end in [(1628, 1856), (4980, 5065), (1, 38), (3250, 3305)]:
-              print(f"\n===== RANGE {start}-{end} =====")
-              for i in range(start-1, min(end, len(lines))):
-                  print(f"{i+1}: {lines[i]}")
-          PY
-
-      - name: Inspect Product metadata query
-        run: |
-          python - <<'PY'
-          import zipfile
-          with zipfile.ZipFile("20BAR_Ozon_Monitor_Update.zip") as z:
-              lines = z.read("app.py").decode("utf-8").splitlines()
-          for start, end in [(1834, 1855), (2206, 2280), (3022, 3107)]:
-              print(f"\n===== RANGE {start}-{end} =====")
-              for i in range(start-1, min(end, len(lines))):
-                  print(f"{i+1}: {lines[i]}")
-          PY
+      - name: Compile future suggestion module
+        run: python -m py_compile future/pricing_recommendations.py
+      - name: Run future suggestion tests
+        run: PYTHONPATH=future python -m unittest discover -s future -p "test_pricing_recommendations.py" -v

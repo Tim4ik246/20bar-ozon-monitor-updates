@@ -139,7 +139,7 @@ def analyze_product(
         if stock < LOW_STOCK_THRESHOLD and strong_sales:
             action = "increase"
             recommended = round(current * (1 + MAX_CHANGE_PCT / 100), 2)
-            change = (recommended / current - 1) * 100
+            change = round((recommended / current - 1) * 100, 4)
             confidence = 68
             reason = (
                 "Weekly sales are strong while own stock is below 10 units. "
@@ -175,7 +175,7 @@ def analyze_product(
                 reason = "Do not chase the top four: the required price would fall below the verified profitability floor."
             else:
                 recommended = max(target, floor)
-                change = (recommended / current - 1) * 100
+                change = round((recommended / current - 1) * 100, 4)
                 action = "decrease" if change < 0 else "hold"
                 confidence = 70
                 reason = "The current price is above the top-four threshold and the suggested price respects the verified floor."
@@ -188,7 +188,7 @@ def analyze_product(
 
     # Hard guard: no recommendation may exceed the agreed ±5% step limit.
     if current is not None and recommended is not None:
-        actual_change = (recommended / current - 1) * 100
+        actual_change = round((recommended / current - 1) * 100, 4)
         if abs(actual_change) > MAX_CHANGE_PCT + 1e-9:
             raise ValueError("Recommendation exceeded the strict ±5% price-change limit.")
 

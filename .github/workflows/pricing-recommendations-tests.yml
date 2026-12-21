@@ -50,3 +50,16 @@ jobs:
                       print(f"{j+1}: {lines[j]}")
                       shown.add(j)
           PY
+
+      - name: Print integration sections for review
+        run: |
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("20BAR_Ozon_Monitor_Update.zip") as z:
+              lines = z.read("app.py").decode("utf-8").splitlines()
+          ranges = [(1, 80), (250, 320), (3400, 3610), (3610, 3660), (4180, 4350), (4890, 5130)]
+          for start, end in ranges:
+              print(f"\\n===== APP.PY {start}-{end} =====")
+              for i in range(start-1, min(end, len(lines))):
+                  print(f"{i+1}: {lines[i]}")
+          PY

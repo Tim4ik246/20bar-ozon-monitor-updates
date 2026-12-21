@@ -1,0 +1,46 @@
+name: Inspect app integration points
+
+on:
+  push:
+    branches:
+      - feature/pricing-recommendations
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Inspect packaged app source
+        run: |
+          python - <<'PY'
+          import re, zipfile
+          with zipfile.ZipFile("20BAR_Ozon_Monitor_Update.zip") as z:
+              app = z.read("app.py").decode("utf-8")
+          lines = app.splitlines()
+          print("APP VERSION")
+          for i, line in enumerate(lines, 1):
+              if "APP_VERSION" in line:
+                  print(f"{i}: {line}")
+          print("\nFUNCTIONS")
+          for i, line in enumerate(lines, 1):
+              if re.match(r"^(def|class) ", line):
+                  print(f"{i}: {line}")
+          terms = ("render_main_navigation", "nav_page", "st.sidebar", "settings", "APPDATA", "sqlite3.connect", "o_sellers_product", "def main")
+          print("\nMATCH CONTEXT")
+          shown = set()
+          for i, line in enumerate(lines):
+              if any(term in line for term in terms):
+                  start, end = max(0, i-3), min(len(lines), i+7)
+                  if any(j in shown for j in range(start, end)):
+                      continue
+                  print(f"--- lines {start+1}-{end} ---")
+                  for j in range(start, end):
+                      print(f"{j+1}: {lines[j]}")
+                      shown.add(j)
+          PY

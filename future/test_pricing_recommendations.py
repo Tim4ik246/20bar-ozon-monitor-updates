@@ -56,13 +56,13 @@ class PricingSuggestionTests(unittest.TestCase):
         rows = self.rows[:3] + [{"id": "nan", "seller": "NaN", "ozon_card_price": float("nan"), "balance": 1}]
         r = self.run_analysis(competitor_rows=rows)
         self.assertEqual(r["eligible_competitor_count"], 3)
-        self.assertTrue(r["blockers"])
+        self.assertTrue(any("Fewer than four" in warning for warning in r["warnings"]))
 
     def test_fewer_than_four_prices_does_not_invent_threshold(self):
         r = self.run_analysis(competitor_rows=self.rows[:2])
         self.assertIsNone(r["fourth_cheapest_competitor_price"])
         self.assertEqual(r["action"], "hold")
-        self.assertTrue(r["blockers"])
+        self.assertTrue(any("Fewer than four" in warning for warning in r["warnings"]))
 
     def test_duplicate_seller_card_is_removed_but_distinct_missing_ids_are_kept(self):
         rows = self.rows[:4] + [dict(self.rows[0]),
@@ -85,6 +85,17 @@ class PricingSuggestionTests(unittest.TestCase):
         r = self.run_analysis(own_stock=0, sales_7d=12)
         self.assertEqual(r["action"], "hold")
         self.assertEqual(r["recommended_price"], 9300)
+
+    def test_zero_stock_is_valid_and_not_reported_as_missing(self):
+        r = self.run_analysis(own_stock=0, sales_7d=12)
+        self.assertNotIn("Product.quantity is missing.", r["blockers"])
+        self.assertEqual(r["own_stock"], 0)
+
+    def test_low_stock_strong_sales_can_support_increase_with_fewer_than_four_competitors(self):
+        r = self.run_analysis(own_stock=5, sales_7d=12, competitor_rows=self.rows[:2])
+        self.assertEqual(r["action"], "increase")
+        self.assertEqual(r["recommended_price"], 9765)
+        self.assertTrue(any("Fewer than four" in warning for warning in r["warnings"]))
 
     def test_all_changes_within_five_percent(self):
         for p in (1, 100, 8000, 9300, 11000, 15000):

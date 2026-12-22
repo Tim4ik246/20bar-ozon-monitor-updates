@@ -38,8 +38,18 @@ This feature is a read-only, text-only decision-support page in the 20BAR dashbo
 - Otherwise suggest hold.
 - These stock/sales thresholds are conservative initial heuristics and are shown in the UI so they can be reviewed. They are not a prediction of sales outcomes.
 
+## All-products dashboard
+
+The dashboard analyses every Product row in one pass and shows one ranked table, rather than requiring the user to select one product at a time.
+
+- Every Product row remains visible. If MPStats rows or a 20BAR listing are missing, the product appears as a low-confidence hold with a data warning instead of disappearing from the report.
+- If a product has multiple 20BAR cards, the card with the lowest valid ozon_card_price is selected deterministically for the comparison.
+- Rows are sorted by confidence (high, medium, low), then price-change suggestions before hold recommendations, then product name.
+- The table includes current and suggested Product.price, change percentage, Ozon Card rank, seven-day sales, own stock, selected 20BAR card ID and an explanation.
+- A product detail selector provides copyable text for manual customer communication.
+
 ## Output
 
-For each selected product, show Product.price, our selected ozon_card_price, competitor rank, fourth-cheapest competitor card price, sales over the last 7 complete days, own stock, suggested price, percentage change, explanation, confidence and data warnings.
+For every product, show Product.price, the selected 20BAR ozon_card_price, competitor rank, sales over the last 7 complete days, own stock, suggested price, percentage change, explanation, confidence and data warnings.
 
 The feature is available in the dashboard under Pricing Suggestions. It is included in the normal update ZIP when the release PR is merged and the main-branch release workflow publishes the new manifest.

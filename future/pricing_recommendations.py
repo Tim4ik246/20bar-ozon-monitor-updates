@@ -1,12 +1,12 @@
-"""Read-only pricing analysis that produces text suggestions only.
+"""Read-only pricing analysis that produces human-reviewed text suggestions only.
 
-No database writes, local database, marketplace API calls, or price changes.
+This module deliberately has no database, filesystem, or marketplace integration.
+It cannot apply a recommendation or change any price.
 """
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from typing import Any, Iterable
-
 
 MAX_CHANGE_PCT = 5.0
 TARGET_RANK = 4
@@ -28,8 +28,9 @@ class PricingRecommendation:
     eligible_competitor_count: int
     fourth_cheapest_price: float | None
     sales_30d: float | None
+    sales_7d: float | None
     stock: float | None
-    suggestion_text: str = ""
+    suggestion_text: str
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
@@ -37,35 +38,45 @@ class PricingRecommendation:
         return result
 
 
-def _positive_number(value: Any) -> float | None:
+def _number(value: Any, *, allow_zero: bool = True) -> float | None:
     try:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    return number if number > 0 else None
-
-
-def _number(value: Any) -> float | None:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
+    if number < 0 or (not allow_zero and number == 0):
         return None
-    return number if number >= 0 else None
+    return number
 
 
 def _normalise_listing(row: dict[str, Any]) -> dict[str, Any] | None:
-    price = _positive_number(row.get("ozon_card_price"))
+    price = _number(row.get("ozon_card_price"), allow_zero=False)
     if price is None:
         return None
     stock = _number(row.get("balance"))
-    # Missing stock is unknown; explicit zero stock is unavailable.
+    # Missing stock is unknown (not zero); explicit zero means unavailable.
     if stock == 0:
         return None
-    return {
-        "price": price,
-        "seller": str(row.get("seller") or "").strip(),
-        "card_id": str(row.get("id") or "").strip(),
-    }
+    seller = str(row.get("seller") or "").strip()
+    card_id = str(row.get("id") or "").strip()
+    return {"price": price, "seller": seller, "card_id": card_id}
+
+
+def _deduplicate_listings(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    seen_ids: set[tuple[str, str]] = set()
+    for raw in rows:
+        listing = _normalise_listing(dict(raw))
+        if listing is None:
+            continue
+        # Only deduplicate when a stable listing ID exists. Seller-only keys
+        # would incorrectly collapse distinct offers with missing IDs.
+        if listing["card_id"]:
+            key = (listing["seller"].casefold(), listing["card_id"])
+            if key in seen_ids:
+                continue
+            seen_ids.add(key)
+        result.append(listing)
+    return result
 
 
 def analyze_product(
@@ -77,41 +88,24 @@ def analyze_product(
     sales_7d: Any,
     competitor_rows: Iterable[dict[str, Any]],
 ) -> PricingRecommendation:
-    """Recommend a text-only price move, always within ±5% of Product.price.
+    """Create a bounded suggestion using Product.price and Ozon card prices.
 
-    current_price must be Product.price. Competitor rows are ranked by
-    ozon_card_price. The caller supplies all relevant listings, including
-    20BAR listings where available.
+    current_price is Product.price. competitor_rows contains observed
+    marketplace listings ranked by ozon_card_price. Include 20BAR listings
+    when present in the supplied rows; do not synthesize one here.
     """
-    current = _positive_number(current_price)
+    current = _number(current_price, allow_zero=False)
     stock = _number(own_stock)
     sold30 = _number(sales_30d)
     sold7 = _number(sales_7d)
 
-    listings: list[dict[str, Any]] = []
-    seen: set[tuple[str, str]] = set()
-    for raw in competitor_rows:
-        listing = _normalise_listing(dict(raw))
-        if listing is None:
-            continue
-        key = (listing["seller"].casefold(), listing["card_id"])
-        if key in seen:
-            continue
-        seen.add(key)
-        listings.append(listing)
-
-    listings.sort(key=lambda item: item["price"])
-    prices = [item["price"] for item in listings]
+    listings = _deduplicate_listings(competitor_rows)
+    prices = sorted(item["price"] for item in listings)
 
     rank = None
-    fourth = None
+    fourth = prices[TARGET_RANK - 1] if len(prices) >= TARGET_RANK else None
     if current is not None:
-        # Rank our Product.price against individual observed listing card prices.
         rank = 1 + sum(price < current for price in prices)
-        if len(prices) >= TARGET_RANK:
-            fourth = prices[TARGET_RANK - 1]
-        elif prices:
-            fourth = prices[-1]
 
     blockers: list[str] = []
     if current is None:
@@ -149,18 +143,13 @@ def analyze_product(
                 "a decrease of 5% is suggested for review."
             )
             confidence = 70
-        elif rank is not None and rank > TARGET_RANK and strong_sales:
-            action = "increase"
-            recommended = round(current * 1.05, 2)
-            reason = (
-                "Sales are strong and our price is already outside the top four; "
-                "test a cautious increase only if maintaining margin is the priority."
-            )
-            confidence = 60
         else:
             action = "hold"
             recommended = current
-            reason = "Current market position and sales do not provide a strong reason to change the price."
+            reason = (
+                "The available market position and sales/stock context do not "
+                "provide a strong reason to change the price."
+            )
             confidence = 62
 
         change = round((recommended / current - 1) * 100, 4)
@@ -193,6 +182,7 @@ def analyze_product(
         eligible_competitor_count=len(listings),
         fourth_cheapest_price=fourth,
         sales_30d=sold30,
+        sales_7d=sold7,
         stock=stock,
         suggestion_text=suggestion_text,
     )

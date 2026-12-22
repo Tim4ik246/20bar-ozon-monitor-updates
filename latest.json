@@ -1,8 +1,8 @@
 {
-  "version": "1.5.30",
+  "version": "1.5.31",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "0f4906126f5aac98ef2b2733e45d855a337669d79d12edda15c0a88fabdaae95",
-  "release_notes": "v1.5.30: Adds a bilingual, read-only Pricing Suggestions page. It ranks the selected 20BAR Ozon listing against MPStats competitors using ozon_card_price, then calculates any suggested ±5% adjustment from Product.price. Uses Sale.quantity and Product.quantity for context. No database writes or automatic price changes.",
-  "release_notes_ru": "v1.5.30: Добавлена двуязычная страница рекомендаций по ценам в режиме только чтения. Позиция выбранной карточки 20BAR сравнивается с конкурентами по ozon_card_price MPStats, а предлагаемое изменение в пределах ±5% рассчитывается от Product.price. Для контекста используются Sale.quantity и Product.quantity. Записи в БД и автоматического изменения цен нет.",
-  "release_notes_en": "v1.5.30: Adds a bilingual, read-only Pricing Suggestions page. It ranks the selected 20BAR Ozon listing against MPStats competitors using ozon_card_price, then calculates any suggested ±5% adjustment from Product.price. Uses Sale.quantity and Product.quantity for context. No database writes or automatic price changes."
+  "sha256": "c8484c3ff98f677f4f99499cc9d592ef4396636fb77924bf1ef1492d70e689ee",
+  "release_notes": "v1.5.31: Adds an all-products, confidence-ranked, bilingual read-only Pricing Suggestions page. It compares each product’s selected 20BAR listing against MPStats competitors using ozon_card_price, then calculates any suggested ±5% adjustment from Product.price. Uses Sale.quantity and Product.quantity for context. No database writes or automatic price changes.",
+  "release_notes_ru": "v1.5.31: Добавлен общий список рекомендаций по всем товарам с сортировкой по уверенности; страница работает в режиме только чтения. Для каждого товара карточка 20BAR с самой низкой корректной ozon_card_price сравнивается с карточками конкурентов, а предлагаемое изменение в пределах ±5% рассчитывается от Product.price. Для контекста используются Sale.quantity и Product.quantity. Записи в БД и автоматического изменения цен нет.",
+  "release_notes_en": "v1.5.31: Adds an all-products, confidence-ranked, bilingual read-only Pricing Suggestions page. It compares each product’s selected 20BAR listing against MPStats competitors using ozon_card_price, then calculates any suggested ±5% adjustment from Product.price. Uses Sale.quantity and Product.quantity for context. No database writes or automatic price changes."
 }

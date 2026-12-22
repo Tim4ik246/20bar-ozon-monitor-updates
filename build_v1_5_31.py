@@ -77,22 +77,24 @@ if nav_page == "pricing_suggestions":
 
     for index, (_, product_row) in enumerate(product_rows.iterrows(), start=1):
         product_id = str(product_row.get("internal_id")).strip()
-        product_name = str(product_row.get("name") or "").strip()
+        raw_product_name = product_row.get("name")
+        product_name = "" if pd.isna(raw_product_name) else str(raw_product_name).strip()
         product_price = _clean_price_number(product_row.get("price"))
         own_stock = _clean_price_number(product_row.get("current_stock"))
         sales_7d = float(sales_by_product[product_id]) if product_id in sales_by_product else None
 
         mpstats_rows, mpstats_error = load_mpstats_competitor_rows(db_cache_key, engine, product_id)
+        mpstats_note = None
         if mpstats_error:
+            mpstats_note = str(mpstats_error)
             errors.append(f"{product_id}: {mpstats_error}")
-            progress.progress(index / total_products, text=f"{index}/{total_products}")
-            continue
         if mpstats_rows.empty or not {"id", "seller"}.issubset(set(mpstats_rows.columns)):
-            errors.append(f"{product_id}: " + tr("нет строк MPStats или обязательных столбцов", "no MPStats rows or required columns"))
-            progress.progress(index / total_products, text=f"{index}/{total_products}")
-            continue
-
-        cards = mpstats_rows.copy()
+            if not mpstats_note:
+                mpstats_note = tr("нет строк MPStats или обязательных столбцов", "no MPStats rows or required columns")
+                errors.append(f"{product_id}: {mpstats_note}")
+            cards = pd.DataFrame(columns=["id", "seller", "ozon_card_price"])
+        else:
+            cards = mpstats_rows.copy()
         cards["seller"] = cards["seller"].fillna("").astype(str).str.strip()
         cards["_seller_key"] = cards["seller"].str.casefold()
         cards["_card_id"] = cards["id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
@@ -106,21 +108,23 @@ if nav_page == "pricing_suggestions":
 
         our_cards = cards[cards["_seller_key"].eq("20bar")].copy()
         competitor_cards = cards[~cards["_seller_key"].eq("20bar")].copy()
-        if our_cards.empty:
-            errors.append(f"{product_id}: " + tr("не найдена карточка seller = 20BAR", "no listing with seller = 20BAR"))
-            progress.progress(index / total_products, text=f"{index}/{total_products}")
-            continue
-
+        # Products without a matching 20BAR listing remain in the full report as low-confidence holds.
         # Use the lowest valid Ozon Card price among our listings as the comparable offer.
         # This is deterministic and avoids asking the user to select a card for every product.
-        our_cards["_valid_own_price"] = our_cards["ozon_card_price_num"].where(
-            our_cards["ozon_card_price_num"].gt(0)
-        )
-        our_cards = our_cards.sort_values(
-            ["_valid_own_price", "_card_id"], ascending=[True, True], na_position="last"
-        )
-        own_row = our_cards.iloc[0]
-        own_card_price = _clean_price_number(own_row.get("ozon_card_price_num"))
+        if our_cards.empty:
+            own_row = None
+            own_card_price = None
+            own_card_id = "—"
+        else:
+            our_cards["_valid_own_price"] = our_cards["ozon_card_price_num"].where(
+                our_cards["ozon_card_price_num"].gt(0)
+            )
+            our_cards = our_cards.sort_values(
+                ["_valid_own_price", "_card_id"], ascending=[True, True], na_position="last"
+            )
+            own_row = our_cards.iloc[0]
+            own_card_price = _clean_price_number(own_row.get("ozon_card_price_num"))
+            own_card_id = str(own_row.get("_card_id"))
 
         competitor_rows = competitor_cards.copy()
         competitor_rows["balance_num"] = (
@@ -140,6 +144,8 @@ if nav_page == "pricing_suggestions":
             sales_7d=sales_7d,
             competitor_rows=competitor_rows.to_dict("records"),
         )
+        if mpstats_note:
+            recommendation["warnings"].append(str(mpstats_note))
         confidence_order = {"high": 3, "medium": 2, "low": 1}
         action_order = {"increase": 0, "decrease": 0, "hold": 1}
         action = recommendation["action"]
@@ -193,7 +199,7 @@ if nav_page == "pricing_suggestions":
             "Ozon Card rank": recommendation["competitor_rank"],
             "Sales · 7 days": sales_7d,
             "Our stock": own_stock,
-            "Our card ID": str(own_row.get("_card_id")),
+            "Our card ID": own_card_id,
             "Our Ozon Card price": own_card_price,
             "Reason": reason,
             "_copy_text": (

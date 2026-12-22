@@ -15,42 +15,48 @@ class PricingRecommendationTests(unittest.TestCase):
             {"id": "e", "seller": "Out of stock", "ozon_card_price": 1000, "balance": 0},
         ]
 
-    def test_out_of_stock_offer_is_excluded(self):
-        result = analyze_product(
+    def analyze(self, **overrides):
+        args = dict(
             product_id="Z1", current_price=9500, own_stock=20,
-            sales_30d=30, sales_7d=8, competitor_rows=self.rows,
-            minimum_profitable_price=8500, minimum_price_is_verified=True,
+            sales_30d=30, sales_7d=2, competitor_rows=self.rows,
         )
+        args.update(overrides)
+        return analyze_product(**args)
+
+    def test_out_of_stock_offer_is_excluded_and_card_price_sets_threshold(self):
+        result = self.analyze()
         self.assertEqual(result.eligible_competitor_count, 4)
         self.assertEqual(result.fourth_cheapest_price, 9400)
 
-    def test_reduction_is_blocked_without_verified_profit_floor(self):
-        result = analyze_product(
-            product_id="Z1", current_price=11000, own_stock=20,
-            sales_30d=30, sales_7d=2, competitor_rows=self.rows,
-        )
-        self.assertEqual(result.action, "review_required")
-        self.assertIsNone(result.recommended_price)
-        self.assertTrue(any("verified minimum profitable price" in item for item in result.blockers))
+    def test_decrease_is_allowed_without_profit_floor(self):
+        result = self.analyze(current_price=11000)
+        self.assertEqual(result.action, "decrease")
+        self.assertEqual(result.recommended_price, 10450)
+        self.assertEqual(result.change_pct, -5.0)
+        self.assertFalse(result.blockers)
 
-    def test_change_never_exceeds_five_percent(self):
-        result = analyze_product(
-            product_id="Z1", current_price=10000, own_stock=5,
-            sales_30d=40, sales_7d=12, competitor_rows=self.rows,
-        )
+    def test_increase_is_capped_at_five_percent(self):
+        result = self.analyze(own_stock=5, sales_7d=12)
         self.assertEqual(result.action, "increase")
-        self.assertLessEqual(abs(result.change_pct), 5.0)
-        self.assertEqual(result.recommended_price, 10500)
+        self.assertEqual(result.recommended_price, 9975)
+        self.assertEqual(result.change_pct, 5.0)
 
     def test_strong_sales_and_top_four_means_hold(self):
-        result = analyze_product(
-            product_id="Z1", current_price=9100, own_stock=25,
-            sales_30d=40, sales_7d=12, competitor_rows=self.rows,
-        )
+        result = self.analyze(current_price=9100, sales_7d=12)
         self.assertEqual(result.action, "hold")
         self.assertEqual(result.recommended_price, 9100)
 
+    def test_missing_data_returns_no_price_amount(self):
+        result = self.analyze(current_price=None)
+        self.assertEqual(result.action, "hold")
+        self.assertIsNone(result.recommended_price)
+        self.assertTrue(result.blockers)
 
+    def test_all_recommendations_stay_within_five_percent(self):
+        for price in (8000, 9500, 11000, 15000):
+            result = self.analyze(current_price=price, sales_7d=12, own_stock=5)
+            if result.current_price and result.recommended_price:
+                self.assertLessEqual(abs(result.change_pct), 5.0)
 
 
 if __name__ == "__main__":

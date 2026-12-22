@@ -56,7 +56,7 @@ class PricingSuggestionTests(unittest.TestCase):
         rows = self.rows[:3] + [{"id": "nan", "seller": "NaN", "ozon_card_price": float("nan"), "balance": 1}]
         r = self.run_analysis(competitor_rows=rows)
         self.assertEqual(r["eligible_competitor_count"], 3)
-        self.assertTrue(r["blockers"])
+        self.assertTrue(any("Fewer than four" in warning for warning in r["warnings"]))
 
     def test_fewer_than_four_prices_does_not_invent_threshold(self):
         r = self.run_analysis(competitor_rows=self.rows[:2])

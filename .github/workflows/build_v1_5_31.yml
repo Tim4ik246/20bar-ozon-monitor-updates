@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - fix/pricing-suggestions-v1-5-30
+      - feature/all-product-pricing-suggestions-v1-5-31
       - main
     paths:
       - "build_v1_5_31.py"
@@ -67,6 +67,8 @@ jobs:
               assert "_confidence_order" in app and "_action_order" in app
               assert "highest confidence first" in app
               assert "pricing_suggestions_detail_product" in app
+              assert "Products without a matching 20BAR listing remain in the full report" in app
+              assert "Products analysed" in app
               assert "for index, (_, product_row) in enumerate(product_rows.iterrows()" in app
               assert "_confidence_order" in app and "_action_order" in app
               assert "highest confidence first" in app

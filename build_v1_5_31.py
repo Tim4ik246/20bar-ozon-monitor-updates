@@ -285,8 +285,8 @@ if nav_page == "pricing_suggestions":
 
     if errors:
         with st.expander(tr(
-            f"Товары, пропущенные из-за данных ({len(errors)})",
-            f"Products skipped because of data issues ({len(errors)})",
+            f"Товары с предупреждениями по данным ({len(errors)})",
+            f"Products with data warnings ({len(errors)})",
         ), expanded=False):
             for error in errors:
                 st.caption(error)

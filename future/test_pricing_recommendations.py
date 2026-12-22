@@ -86,6 +86,17 @@ class PricingSuggestionTests(unittest.TestCase):
         self.assertEqual(r["action"], "hold")
         self.assertEqual(r["recommended_price"], 9300)
 
+    def test_zero_stock_is_valid_and_not_reported_as_missing(self):
+        r = self.run_analysis(own_stock=0, sales_7d=12)
+        self.assertNotIn("Product.quantity is missing.", r["blockers"])
+        self.assertEqual(r["own_stock"], 0)
+
+    def test_low_stock_strong_sales_can_support_increase_with_fewer_than_four_competitors(self):
+        r = self.run_analysis(own_stock=5, sales_7d=12, competitor_rows=self.rows[:2])
+        self.assertEqual(r["action"], "increase")
+        self.assertEqual(r["recommended_price"], 9765)
+        self.assertTrue(any("Fewer than four" in warning for warning in r["warnings"]))
+
     def test_all_changes_within_five_percent(self):
         for p in (1, 100, 8000, 9300, 11000, 15000):
             for overrides in ({"own_stock": 5, "sales_7d": 12}, {"own_ozon_card_price": 9900}):

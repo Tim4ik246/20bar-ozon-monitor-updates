@@ -62,7 +62,7 @@ class PricingSuggestionTests(unittest.TestCase):
         r = self.run_analysis(competitor_rows=self.rows[:2])
         self.assertIsNone(r["fourth_cheapest_competitor_price"])
         self.assertEqual(r["action"], "hold")
-        self.assertTrue(r["blockers"])
+        self.assertTrue(any("Fewer than four" in warning for warning in r["warnings"]))
 
     def test_duplicate_seller_card_is_removed_but_distinct_missing_ids_are_kept(self):
         rows = self.rows[:4] + [dict(self.rows[0]),

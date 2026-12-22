@@ -1,47 +1,50 @@
 # Future: 20BAR pricing recommendations
 
-## Scope agreed with the customer
+## Agreed scope
 
-This is a **text-only decision-support feature**. It analyses existing data and produces written suggestions for a human to review.
+This is a **read-only, text-only decision-support feature**. It analyses existing product, sales, stock, and competitor data and prepares suggestions for a human to review.
 
-- It must never change Product.price, o_price_coef, Ozon prices, promotions, or any other business value.
-- It must never write to the operational MySQL database.
-- It must not create local workflow databases, monitor price changes, or automatically track outcomes.
-- The user reviews the suggestion and decides whether to contact the customer and request a change.
-- No automatic price updates, no database updates, and no "I'm changing it" monitoring flow.
+- Never change Product.price, o_price_coef, Ozon prices, promotions, or any other business value.
+- Never write to the operational MySQL database or create a local workflow database.
+- Never automatically track outcomes or apply a recommendation.
+- The user reviews the text and decides whether to contact the customer to request a change.
+- Tax is out of scope.
 
-## Intended output
+## Price fields
 
-For each product, produce a readable suggestion containing:
-- Current product price and relevant Ozon card price, clearly distinguished.
-- Competitor offers ranked by individual listing, excluding offers with zero stock.
-- Our own listings included in the ranking.
-- Current rank and top-four price threshold.
+- Use `Product.price` as the current 20BAR price and the baseline for the recommendation.
+- Use each listing's `ozon_card_price` to rank competitor offers.
+- These are distinct fields and must be displayed separately.
+- A recommendation may move the current Product.price up or down by at most 5%.
+- There is no profitability-floor calculation or minimum-price blocker in this feature. The customer confirmed that the allowed ±5% range will not hit the relevant limit.
+
+## Analysis rules
+
+- Rank individual in-stock listings by `ozon_card_price`; exclude listings with zero stock.
+- Include 20BAR listings in the market ranking when present in the supplied listing rows. Do not silently add a second synthetic own listing if the supplied rows already contain it.
+- Competitor stock is only an availability filter, not a demand signal.
+- Use sales and our own stock as context for the suggestion.
+- Strong sales with own stock below 10 units can support considering an increase.
+- If sales are strong and our offer is already in the top four, prefer keeping the price.
+- If our price is above the fourth-cheapest in-stock listing, a decrease may be suggested, capped at 5%.
+- If the market position and sales/stock context support it, an increase may be suggested, capped at 5%.
+- Do not use promotion/action prices in the initial analysis.
+- Do not calculate tax.
+- Do not describe Sale.income as net profit unless its full formula is verified.
+- Suggestions are guidance, not claims that a price change will cause a sales outcome.
+
+## Output
+
+For each product, prepare a readable suggestion containing:
+- Current Product.price.
+- Relevant Ozon card price and competitor listing ranking.
+- Current rank and fourth-cheapest in-stock listing price.
 - Sales and own stock context.
 - Suggested action: increase, decrease, or keep.
-- A short explanation and confidence indicator.
-- Any safety blocker, especially an unverified minimum profitable price.
-
-## Rules already agreed
-
-- Target the four cheapest individual listings, but never sacrifice profitability to reach that position.
-- Prefer #1 only when the price still leaves very good profit.
-- A single recommendation may suggest no more than +5% or -5% from the current relevant price.
-- Strong sales with own stock below 10 units can support considering an increase.
-- If sales are declining while we are already cheaper, investigate other causes rather than automatically reducing.
-- If sales are strong and the offer is already in the top four, prefer keeping the price.
-- Competitor stock quantity is not a demand signal. Use it only to exclude zero-stock offers.
-- Do not use promotion/action prices in the initial analysis.
-- Do not treat Ozon min_price or min_action_price as a verified profitability floor.
-- Do not calculate tax in this feature, per the customer's instruction.
-- Do not describe Sale.income as net profit unless its full formula is verified.
-
-## Important unresolved data questions
-
-- Validate which exact customer-facing price field should be used for ranking and as the basis for the suggested percentage. Product.price, o_price_coef and Ozon card price are not interchangeable.
-- Validate a minimum profitable price before suggesting any decrease.
-- Validate the profit calculation before showing estimated profit impact.
+- Suggested price and percentage change, always within ±5%.
+- Short explanation and confidence indicator.
+- Missing-data warnings where needed.
 
 ## Status
 
-Prototype only. This folder is not imported by the released app and is not included in the update ZIP. It must remain isolated until the data questions are resolved and the user explicitly approves integration.
+Prototype only. This folder is not imported by the released app and is not included in the update ZIP. Keep it isolated until the user explicitly approves production integration.

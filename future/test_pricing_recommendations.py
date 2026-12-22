@@ -10,6 +10,7 @@ class PricingSuggestionTests(unittest.TestCase):
             {"id": "c", "seller": "C", "ozon_card_price": 9300, "balance": 1},
             {"id": "d", "seller": "D", "ozon_card_price": 9400, "balance": 9},
             {"id": "e", "seller": "Out", "ozon_card_price": 1000, "balance": 0},
+            {"id": "f", "seller": "Negative", "ozon_card_price": 1100, "balance": -2},
         ]
 
     def run_analysis(self, **overrides):
@@ -40,7 +41,7 @@ class PricingSuggestionTests(unittest.TestCase):
         self.assertEqual(r["competitor_rank"], 2)
         self.assertEqual(r["action"], "hold")
 
-    def test_zero_stock_competitors_are_excluded(self):
+    def test_zero_and_negative_competitor_stock_are_excluded(self):
         r = self.run_analysis()
         self.assertEqual(r["eligible_competitor_count"], 4)
         self.assertEqual(r["fourth_cheapest_competitor_price"], 9400)

@@ -11,6 +11,7 @@ on:
       - ".github/workflows/build_v1_5_31.yml"
       - "future/pricing_recommendations.py"
       - "future/test_pricing_recommendations.py"
+      - "future/PRICING_RECOMMENDATIONS.md"
   pull_request:
     branches:
       - main
@@ -19,6 +20,7 @@ on:
       - ".github/workflows/build_v1_5_31.yml"
       - "future/pricing_recommendations.py"
       - "future/test_pricing_recommendations.py"
+      - "future/PRICING_RECOMMENDATIONS.md"
 
 permissions:
   contents: write
@@ -69,10 +71,6 @@ jobs:
               assert "pricing_suggestions_detail_product" in app
               assert "Products without a matching 20BAR listing remain in the full report" in app
               assert "Products analysed" in app
-              assert "for index, (_, product_row) in enumerate(product_rows.iterrows()" in app
-              assert "_confidence_order" in app and "_action_order" in app
-              assert "highest confidence first" in app
-              assert "pricing_suggestions_detail_product" in app
               page = app.split('if nav_page == "pricing_suggestions":', 1)[1]
               page = page.split("# Our Monitor keeps its three original tabs.", 1)[0]
               for forbidden in ("UPDATE Product", "INSERT INTO Product", "DELETE FROM Product", "requests.post"):

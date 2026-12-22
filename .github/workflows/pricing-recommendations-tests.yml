@@ -1,23 +1,64 @@
-name: Future pricing suggestion tests
+name: Pricing suggestions and update-package validation
 
 on:
   push:
     branches:
-      - feature/pricing-recommendations
+      - fix/pricing-suggestions-v1-5-30
   pull_request:
     branches:
       - main
   workflow_dispatch:
 
 jobs:
-  pricing-tests:
+  pricing-and-package-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compile future suggestion module
-        run: python -m py_compile future/pricing_recommendations.py
-      - name: Run future suggestion tests
+      - name: Compile builder and pricing logic
+        run: python -m py_compile build_v1_5_30.py future/pricing_recommendations.py
+      - name: Run pricing suggestion tests
         run: PYTHONPATH=future python -m unittest discover -s future -p "test_pricing_recommendations.py" -v
+      - name: Build v1.5.30 update package
+        run: python build_v1_5_30.py
+      - name: Validate built update package
+        run: |
+          python - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          archive = Path("20BAR_Ozon_Monitor_Update.zip")
+          manifest = json.loads(Path("latest.json").read_text(encoding="utf-8"))
+          assert manifest["version"] == "1.5.30"
+          assert manifest["sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+          with zipfile.ZipFile(archive) as zf:
+              assert zf.testzip() is None
+              assert set(zf.namelist()) == {
+                  "app.py", "update_utils.py", "requirements.txt",
+                  "Run_20BAR.bat", "Update_20BAR.ps1"
+              }
+              app = zf.read("app.py").decode("utf-8")
+              compile(app, "app.py", "exec")
+              assert 'APP_VERSION = "1.5.30"' in app
+              assert 'if nav_page == "pricing_suggestions":' in app
+              assert "def make_recommendation(" in app
+              assert "load_mpstats_competitor_rows" in app
+              assert "Product.price" in app and "ozon_card_price" in app
+              page = app.split('if nav_page == "pricing_suggestions":', 1)[1]
+              page = page.split("# Our Monitor keeps its three original tabs.", 1)[0]
+              for forbidden in ("UPDATE Product", "INSERT INTO Product", "DELETE FROM Product", "requests.post"):
+                  assert forbidden not in page
+              updater = zf.read("Update_20BAR.ps1").decode("utf-8")
+              assert "$files = @('app.py', 'update_utils.py', 'requirements.txt', 'Run_20BAR.bat', 'Update_20BAR.ps1')" in updater
+          print("v1.5.30 package validated: app syntax, feature page, read-only scope, updater inventory, CRC and SHA-256.")
+          PY
+      - name: Upload package for review (not published)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 20BAR-Ozon-Monitor-v1.5.30-review
+          path: |
+            20BAR_Ozon_Monitor_Update.zip
+            latest.json
+          if-no-files-found: error
+          retention-days: 30

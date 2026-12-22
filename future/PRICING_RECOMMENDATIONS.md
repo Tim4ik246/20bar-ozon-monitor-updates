@@ -40,11 +40,11 @@ This feature is a read-only, text-only decision-support page in the 20BAR dashbo
 
 ## All-products dashboard
 
-The dashboard analyses every Product row in one pass and shows one ranked table, rather than requiring the user to select one product at a time.
+The dashboard analyses products progressively: the first 50 are processed when the page opens, followed by batches of 15 when the user requests more.
 
 - Every Product row remains visible. If MPStats rows or a 20BAR listing are missing, the product appears as a low-confidence hold with a data warning instead of disappearing from the report.
 - If a product has multiple 20BAR cards, the card with the lowest valid ozon_card_price is selected deterministically for the comparison.
-- Rows are sorted by confidence (high, medium, low), then price-change suggestions before hold recommendations, then product name.
+- The currently loaded rows are sorted by confidence (high, medium, low), then price-change suggestions before hold recommendations, then product name. The exact global ranking is only guaranteed after all batches are loaded.
 - The table includes current and suggested Product.price, change percentage, Ozon Card rank, seven-day sales, own stock, selected 20BAR card ID and an explanation.
 - A product detail selector provides copyable text for manual customer communication.
 
@@ -52,4 +52,4 @@ The dashboard analyses every Product row in one pass and shows one ranked table,
 
 For every product, show Product.price, the selected 20BAR ozon_card_price, competitor rank, sales over the last 7 complete days, own stock, suggested price, percentage change, explanation, confidence and data warnings.
 
-The feature is available in the dashboard under Pricing Suggestions. It is included in the normal update ZIP when the release PR is merged and the main-branch release workflow publishes the new manifest.
+The feature is available in the dashboard under Pricing Suggestions. It initially analyses 50 products and then 15 more per user-triggered batch. Streamlit does not expose a reliable native callback for detecting scroll-to-bottom, so the interface uses a Load 15 more button instead of automatic scroll detection. Completed batches are retained in the session to avoid re-querying previously processed products. The final global ranking is accurate once every product has been loaded.

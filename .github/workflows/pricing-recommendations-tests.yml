@@ -1,0 +1,23 @@
+name: Future pricing suggestion tests
+
+on:
+  push:
+    branches:
+      - feature/pricing-recommendations
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  pricing-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile future suggestion module
+        run: python -m py_compile future/pricing_recommendations.py
+      - name: Run future suggestion tests
+        run: PYTHONPATH=future python -m unittest discover -s future -p "test_pricing_recommendations.py" -v

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feature/progressive-pricing-suggestions-v1-5-32
+      - fix/pricing-data-loading-v1-5-33
       - main
     paths:
       - "build_v1_5_33.py"

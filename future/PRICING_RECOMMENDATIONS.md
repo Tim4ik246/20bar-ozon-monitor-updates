@@ -1,71 +1,45 @@
-# Future: 20BAR pricing recommendations
+# 20BAR pricing suggestions — app integration
 
-## Agreed scope
+## Scope and safety
 
-This is a **read-only, text-only decision-support feature**. It analyses existing product, sales, stock, and competitor data and prepares suggestions for a human to review.
+This feature is a read-only, text-only decision-support page in the 20BAR dashboard.
 
-- Never change Product.price, o_price_coef, Ozon prices, promotions, or any other business value.
-- Never write to the operational MySQL database or create a local workflow database.
-- Never automatically track outcomes or apply a recommendation.
-- The user reviews the text and decides whether to contact the customer to request a change.
+- It only prepares suggestions for a human to review and send to the customer.
+- It never changes Product.price, o_price_coef, Ozon prices, promotions, or any other business value.
+- It performs no database writes and no marketplace API calls.
 - Tax is out of scope.
-- This prototype is isolated under future/ and is not imported by the released application.
+- Every proposed change is based on Product.price and is strictly limited to ±5%.
+- There is no profitability-floor calculation or minimum-price blocker.
 
-## Price fields
+## Correct price-field separation
 
-- Use Product.price as the current 20BAR price and the baseline for the recommendation.
-- Use each listing's ozon_card_price to rank marketplace offers.
-- These are distinct fields and must be displayed separately.
-- A recommendation may move the current Product.price up or down by at most 5%.
-- There is no profitability-floor calculation or minimum-price blocker in this feature. The customer confirmed that the allowed ±5% range will not hit the relevant limit.
+- Product.price is the current 20BAR base price and the only basis for calculating the suggested ruble amount.
+- o_sellers_product.ozon_card_price is used to rank our selected Ozon card against competitor cards.
+- The selected 20BAR listing is identified by seller = 20BAR.
+- Other 20BAR cards are not treated as competitors.
+- final_price is reference-only and never used for ranking or suggestion math.
 
-## Analysis rules implemented in the prototype
+## Data used
 
-- Rank individual in-stock listings by ozon_card_price.
-- Exclude listings with zero stock. Missing stock is unknown, not zero, and is retained with that uncertainty.
-- Include 20BAR listings in the market ranking when present in the supplied listing rows. Do not silently add a second synthetic own listing.
-- Deduplicate only when a stable listing ID exists; do not collapse separate offers just because seller names match.
-- Competitor stock is only an availability filter, not a demand signal.
-- Strong weekly sales means at least 7 units in the supplied seven-day sales value.
-- Strong sales with own stock below 10 units can support considering an increase of 5%.
-- If sales are strong and our offer is already in the top four, prefer keeping the price.
-- A decrease of 5% is suggested only when at least four valid in-stock listing prices are available and our Product.price is above the fourth-cheapest listing.
-- If fewer than four valid listings are available, the prototype does not invent a fourth-place threshold and defaults to hold unless the low-stock/strong-sales increase rule applies.
-- Do not use promotion/action prices in the initial analysis.
-- Do not calculate tax.
-- Do not describe Sale.income as net profit unless its full formula is verified.
-- Suggestions are guidance, not claims that a price change will cause a sales outcome.
+- Product.internal_id, name, price, quantity.
+- Sale rows for the last 7 complete calendar days, using Sale.quantity.
+- Existing MPStats rows in o_sellers_product for the selected Product code.
+- Competitor balance is only an availability filter: explicit zero stock is excluded; unknown stock is retained with a warning.
+- Duplicate seller + card ID rows are removed. Distinct rows without stable IDs are retained.
+- No new database tables or schema changes are required.
 
-## Input contract
+## Decision rules
 
-The caller supplies normalized, read-only values:
-
-- product_id: stable product identifier.
-- current_price: Product.price (not ozon_card_price).
-- own_stock: current own stock quantity.
-- sales_30d: verified sales count for the last 30 days.
-- sales_7d: verified sales count for the last 7 days.
-- competitor_rows: listing dictionaries with ozon_card_price, balance, seller, and id when available.
-
-The prototype does not query any database or infer missing values. The calling layer must distinguish missing data from an actual zero.
+- If required data is missing, keep Product.price and explain the missing evidence.
+- If our stock is zero, do not suggest an increase or decrease.
+- If weekly sales are at least 7 units and own stock is below 10, suggest +5%.
+- If weekly sales are at least 7 units and our selected Ozon Card rank is in the top four, suggest hold.
+- If our selected Ozon Card price is ranked below the top four (at least four valid competitor offers are cheaper), suggest -5%.
+- Otherwise suggest hold.
+- These stock/sales thresholds are conservative initial heuristics and are shown in the UI so they can be reviewed. They are not a prediction of sales outcomes.
 
 ## Output
 
-For each product, prepare a readable suggestion containing:
+For each selected product, show Product.price, our selected ozon_card_price, competitor rank, fourth-cheapest competitor card price, sales over the last 7 complete days, own stock, suggested price, percentage change, explanation, confidence and data warnings.
 
-- Current Product.price.
-- Relevant Ozon card price and competitor listing ranking.
-- Current rank and fourth-cheapest in-stock listing price, when at least four valid listings exist.
-- Sales and own stock context.
-- Suggested action: increase, decrease, or hold.
-- Suggested price and percentage change, always within ±5%.
-- Short explanation and confidence indicator.
-- Missing-data warnings where needed.
-
-## Validation
-
-The GitHub Actions workflow compiles the module and runs its standard-library unittest suite on pushes to the feature branch and pull requests targeting main. Tests cover the ±5% guard, stock filtering, incomplete market data, duplicate handling, and the agreed decision rules.
-
-## Status
-
-Prototype only. This folder is not imported by the released app and is not included in the update ZIP. Keep it isolated until the user explicitly approves production integration.
+The feature is available in the dashboard under Pricing Suggestions. It is included in the normal update ZIP when the release PR is merged and the main-branch release workflow publishes the new manifest.

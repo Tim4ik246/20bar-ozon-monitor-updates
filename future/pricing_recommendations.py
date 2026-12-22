@@ -1,7 +1,6 @@
-"""Conservative, read-only pricing analysis that produces text suggestions.
+"""Read-only pricing analysis that produces text suggestions only.
 
-This prototype performs no database writes, creates no local database, and
-never changes product prices or marketplace settings.
+No database writes, local database, marketplace API calls, or price changes.
 """
 from __future__ import annotations
 
@@ -30,7 +29,6 @@ class PricingRecommendation:
     fourth_cheapest_price: float | None
     sales_30d: float | None
     stock: float | None
-    estimated_profit_change: float | None = None
     suggestion_text: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -44,9 +42,7 @@ def _positive_number(value: Any) -> float | None:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    if number <= 0:
-        return None
-    return number
+    return number if number > 0 else None
 
 
 def _number(value: Any) -> float | None:
@@ -62,13 +58,14 @@ def _normalise_listing(row: dict[str, Any]) -> dict[str, Any] | None:
     if price is None:
         return None
     stock = _number(row.get("balance"))
-    # MPStats stock is only an availability filter. Never use its quantity
-    # as a demand or sell-through signal.
-    if stock is not None and stock <= 0:
+    # Missing stock is unknown; explicit zero stock is unavailable.
+    if stock == 0:
         return None
-    seller = str(row.get("seller") or "").strip()
-    card_id = str(row.get("id") or "").strip()
-    return {"price": price, "seller": seller, "card_id": card_id, "stock": stock}
+    return {
+        "price": price,
+        "seller": str(row.get("seller") or "").strip(),
+        "card_id": str(row.get("id") or "").strip(),
+    }
 
 
 def analyze_product(
@@ -79,120 +76,108 @@ def analyze_product(
     sales_30d: Any,
     sales_7d: Any,
     competitor_rows: Iterable[dict[str, Any]],
-    minimum_profitable_price: Any = None,
-    minimum_price_is_verified: bool = False,
 ) -> PricingRecommendation:
-    """Create one conservative recommendation; never guess a profitability floor."""
+    """Recommend a text-only price move, always within ±5% of Product.price.
+
+    current_price must be Product.price. Competitor rows are ranked by
+    ozon_card_price. The caller supplies all relevant listings, including
+    20BAR listings where available.
+    """
     current = _positive_number(current_price)
     stock = _number(own_stock)
     sold30 = _number(sales_30d)
     sold7 = _number(sales_7d)
-    listings = []
-    seen = set()
+
+    listings: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
     for raw in competitor_rows:
-        row = _normalise_listing(dict(raw))
-        if row is None:
+        listing = _normalise_listing(dict(raw))
+        if listing is None:
             continue
-        key = (row["seller"].casefold(), row["card_id"])
+        key = (listing["seller"].casefold(), listing["card_id"])
         if key in seen:
             continue
         seen.add(key)
-        listings.append(row)
+        listings.append(listing)
 
     listings.sort(key=lambda item: item["price"])
-    eligible_prices = [item["price"] for item in listings]
+    prices = [item["price"] for item in listings]
+
     rank = None
     fourth = None
     if current is not None:
-        # Individual offers count, including every 20BAR listing. The own
-        # product price is inserted as one offer for ranking.
-        all_prices = sorted(eligible_prices + [current])
-        rank = all_prices.index(current) + 1
-        if len(eligible_prices) >= TARGET_RANK:
-            fourth = eligible_prices[TARGET_RANK - 1]
-        elif eligible_prices:
-            fourth = eligible_prices[-1]
+        # Rank our Product.price against individual observed listing card prices.
+        rank = 1 + sum(price < current for price in prices)
+        if len(prices) >= TARGET_RANK:
+            fourth = prices[TARGET_RANK - 1]
+        elif prices:
+            fourth = prices[-1]
 
     blockers: list[str] = []
-    action = "hold"
-    recommended = current
-    change = 0.0
-    confidence = 45
-    reason = "Not enough verified evidence for a safe price change."
-
     if current is None:
-        blockers.append("Current 20BAR price is missing or invalid.")
+        blockers.append("Current Product.price is missing or invalid.")
     if stock is None:
         blockers.append("Own stock quantity is missing.")
     if sold30 is None or sold7 is None:
         blockers.append("Sales history is incomplete.")
     if not listings:
-        blockers.append("No in-stock MPStats listings with a valid ozon_card_price.")
-    floor = _positive_number(minimum_profitable_price)
-    floor_verified = bool(minimum_price_is_verified and floor is not None)
+        blockers.append("No valid in-stock listing prices are available.")
 
-    if not blockers:
+    action = "hold"
+    recommended = current
+    change = 0.0 if current is not None else None
+    confidence = 45
+    reason = "Not enough verified evidence for a price suggestion."
+
+    if not blockers and current is not None:
         strong_sales = sold7 >= STRONG_WEEKLY_SALES
         if stock < LOW_STOCK_THRESHOLD and strong_sales:
             action = "increase"
-            recommended = round(current * (1 + MAX_CHANGE_PCT / 100), 2)
-            change = round((recommended / current - 1) * 100, 4)
+            recommended = round(current * 1.05, 2)
+            reason = "Weekly sales are strong while own stock is below 10 units; consider an increase."
             confidence = 68
-            reason = (
-                "Weekly sales are strong while own stock is below 10 units. "
-                "A cautious increase is suggested; the change is capped at 5%."
-            )
         elif rank is not None and rank <= TARGET_RANK and strong_sales:
             action = "hold"
             recommended = current
-            change = 0.0
+            reason = "Our offer is already in the top four and weekly sales are strong; keep the price."
             confidence = 78
-            reason = "The offer is already in the top four and sales are strong. Protect the current position."
         elif fourth is not None and current > fourth:
-            target = min(current * (1 - MAX_CHANGE_PCT / 100), fourth - 1.0)
-            target = round(max(target, 0.01), 2)
-            if not floor_verified:
-                action = "review_required"
-                recommended = None
-                change = None
-                confidence = 72
-                blockers.append(
-                    "A verified minimum profitable price is unavailable. A reduction is blocked until the cost model is validated."
-                )
-                reason = (
-                    "The offer is above the current top-four price threshold, but reducing it safely "
-                    "cannot be assessed without a verified profitability floor."
-                )
-            elif target < floor:
-                action = "review_required"
-                recommended = None
-                change = None
-                confidence = 80
-                blockers.append("The competitive target is below the verified minimum profitable price.")
-                reason = "Do not chase the top four: the required price would fall below the verified profitability floor."
-            else:
-                recommended = max(target, floor)
-                change = round((recommended / current - 1) * 100, 4)
-                action = "decrease" if change < 0 else "hold"
-                confidence = 70
-                reason = "The current price is above the top-four threshold and the suggested price respects the verified floor."
+            action = "decrease"
+            recommended = round(current * 0.95, 2)
+            reason = (
+                "Our current price is above the fourth-cheapest in-stock listing; "
+                "a decrease of 5% is suggested for review."
+            )
+            confidence = 70
+        elif rank is not None and rank > TARGET_RANK and strong_sales:
+            action = "increase"
+            recommended = round(current * 1.05, 2)
+            reason = (
+                "Sales are strong and our price is already outside the top four; "
+                "test a cautious increase only if maintaining margin is the priority."
+            )
+            confidence = 60
         else:
             action = "hold"
             recommended = current
-            change = 0.0
+            reason = "Current market position and sales do not provide a strong reason to change the price."
             confidence = 62
-            reason = "No strong evidence supports changing the price. Keep monitoring sales, stock, and competitor prices."
 
-    # Hard guard: no recommendation may exceed the agreed ±5% step limit.
+        change = round((recommended / current - 1) * 100, 4)
+
     if current is not None and recommended is not None:
-        actual_change = round((recommended / current - 1) * 100, 4)
+        actual_change = (recommended / current - 1) * 100
         if abs(actual_change) > MAX_CHANGE_PCT + 1e-9:
             raise ValueError("Recommendation exceeded the strict ±5% price-change limit.")
 
     suggestion_text = (
         f"{action.upper()}: {reason} "
-        + (f"Current price: {current:.2f} ₽. " if current is not None else "")
-        + (f"Suggested price: {recommended:.2f} ₽ ({change:+.2f}%)." if recommended is not None and change is not None else "No price change amount is proposed.")
+        + (f"Current Product.price: {current:.2f} ₽. " if current is not None else "")
+        + (
+            f"Suggested price: {recommended:.2f} ₽ ({change:+.2f}%)."
+            if recommended is not None and change is not None
+            else "No price amount can be suggested because required data is missing."
+        )
     )
 
     return PricingRecommendation(
@@ -211,4 +196,3 @@ def analyze_product(
         stock=stock,
         suggestion_text=suggestion_text,
     )
-

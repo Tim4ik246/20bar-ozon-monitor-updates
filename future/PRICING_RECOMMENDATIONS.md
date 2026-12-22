@@ -53,3 +53,11 @@ The dashboard analyses products progressively: the first 50 are processed when t
 For every product, show Product.price, the selected 20BAR ozon_card_price, competitor rank, sales over the last 7 complete days, own stock, suggested price, percentage change, explanation, confidence and data warnings.
 
 The feature is available in the dashboard under Pricing Suggestions. It initially analyses 50 products and then 15 more per user-triggered batch. Streamlit does not expose a reliable native callback for detecting scroll-to-bottom, so the interface uses a Load 15 more button instead of automatic scroll detection. Completed batches are retained in the session to avoid re-querying previously processed products. The final global ranking is accurate once every product has been loaded.
+
+
+## Data-loading corrections (v1.5.33)
+
+- Read competitor rows directly from o_sellers_product, matching the exact 20BAR internal product code against its product (or recognized equivalent) column. The query selects the actual id, seller, ozon_card_price and balance fields.
+- Product stock is parsed as a quantity, so zero is a valid value and is not reported as missing.
+- If the Sale query succeeds and has the expected columns but a product has no rows in the seven complete days, its sales are treated as zero. A failed or structurally unavailable sales dataset remains unavailable.
+- Fewer than four valid competitor prices prevent a competitor-based decrease, but do not suppress a stock-and-sales-based increase when the other required evidence is present.

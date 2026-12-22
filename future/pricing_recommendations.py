@@ -1,5 +1,7 @@
 """Read-only pricing suggestions. Never writes to a database or marketplace."""
 
+import math
+
 MAX_CHANGE_PCT = 5.0
 TARGET_RANK = 4
 LOW_STOCK_THRESHOLD = 10
@@ -8,9 +10,10 @@ STRONG_WEEKLY_SALES = 7
 
 def _number(value):
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
 def make_recommendation(*, current_price, own_ozon_card_price, own_stock,

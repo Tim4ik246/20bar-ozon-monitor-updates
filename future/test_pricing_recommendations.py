@@ -52,6 +52,12 @@ class PricingSuggestionTests(unittest.TestCase):
         self.assertEqual(r["eligible_competitor_count"], 4)
         self.assertTrue(any("Stock is unknown" in x for x in r["warnings"]))
 
+    def test_nan_price_is_not_counted(self):
+        rows = self.rows[:3] + [{"id": "nan", "seller": "NaN", "ozon_card_price": float("nan"), "balance": 1}]
+        r = self.run_analysis(competitor_rows=rows)
+        self.assertEqual(r["eligible_competitor_count"], 3)
+        self.assertTrue(r["blockers"])
+
     def test_fewer_than_four_prices_does_not_invent_threshold(self):
         r = self.run_analysis(competitor_rows=self.rows[:2])
         self.assertIsNone(r["fourth_cheapest_competitor_price"])

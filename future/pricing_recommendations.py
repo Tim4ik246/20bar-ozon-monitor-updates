@@ -8,12 +8,9 @@ STRONG_WEEKLY_SALES = 7
 
 def _number(value):
     try:
-        number = float(value)
+        return float(value)
     except (TypeError, ValueError):
         return None
-    if number < 0:
-        return None
-    return number
 
 
 def make_recommendation(*, current_price, own_ozon_card_price, own_stock,
@@ -33,7 +30,7 @@ def make_recommendation(*, current_price, own_ozon_card_price, own_stock,
         if price is None or price <= 0:
             continue
         balance = _number(row.get("balance"))
-        if balance == 0:
+        if balance is not None and balance <= 0:
             continue
         if balance is None:
             unknown_stock += 1
@@ -49,7 +46,7 @@ def make_recommendation(*, current_price, own_ozon_card_price, own_stock,
         valid.append({"price": price, "seller": seller, "balance": balance})
 
     prices = sorted(row["price"] for row in valid)
-    rank = 1 + sum(price < own_card for price in prices) if own_card and own_card > 0 else None
+    rank = 1 + sum(price < own_card for price in prices) if own_card is not None and own_card > 0 else None
     fourth = prices[TARGET_RANK - 1] if len(prices) >= TARGET_RANK else None
 
     blockers = []
@@ -59,14 +56,14 @@ def make_recommendation(*, current_price, own_ozon_card_price, own_stock,
         blockers.append("Our selected Ozon card has no valid ozon_card_price.")
     if stock is None:
         blockers.append("Product.quantity is missing.")
-    if sold7 is None:
+    if sold7 is None or sold7 < 0:
         blockers.append("Sales data for the last 7 complete days is unavailable.")
     if len(prices) < TARGET_RANK:
         blockers.append("Fewer than four valid in-stock competitor card prices are available.")
 
     action = "hold"
-    change_pct = 0.0 if current is not None else None
-    recommended = current
+    change_pct = 0.0 if current is not None and current > 0 else None
+    recommended = current if current is not None and current > 0 else None
     reason = "Not enough verified evidence for a price suggestion; keep the current Product.price for now."
     confidence = "low"
 
@@ -76,16 +73,14 @@ def make_recommendation(*, current_price, own_ozon_card_price, own_stock,
             confidence = "medium"
         elif stock < LOW_STOCK_THRESHOLD and sold7 >= STRONG_WEEKLY_SALES:
             action = "increase"
-            change_pct = MAX_CHANGE_PCT
             recommended = round(current * (1 + MAX_CHANGE_PCT / 100), 2)
             reason = f"Sales were {sold7:g} units over the last 7 complete days while own stock is below {LOW_STOCK_THRESHOLD}; consider a small increase."
             confidence = "medium"
         elif rank is not None and rank <= TARGET_RANK and sold7 >= STRONG_WEEKLY_SALES:
             reason = "Our Ozon Card offer is already in the top four and weekly sales are strong; keep the current price."
             confidence = "high"
-        elif rank is not None and rank > TARGET_RANK and own_card > fourth:
+        elif rank is not None and rank > TARGET_RANK and fourth is not None and own_card > fourth:
             action = "decrease"
-            change_pct = -MAX_CHANGE_PCT
             recommended = round(current * (1 - MAX_CHANGE_PCT / 100), 2)
             reason = "Our Ozon Card price is above the fourth-cheapest in-stock competitor offer; consider a 5% decrease."
             confidence = "medium"
@@ -93,7 +88,7 @@ def make_recommendation(*, current_price, own_ozon_card_price, own_stock,
             reason = "The current Ozon Card ranking and sales/stock context do not provide a strong reason to change Product.price."
             confidence = "medium"
 
-    if current is not None and recommended is not None:
+    if current is not None and current > 0 and recommended is not None:
         actual = (recommended / current - 1) * 100
         if abs(actual) > MAX_CHANGE_PCT + 1e-9:
             raise ValueError("Suggested price exceeded the strict ±5% limit.")
@@ -103,7 +98,7 @@ def make_recommendation(*, current_price, own_ozon_card_price, own_stock,
     if unknown_stock:
         warnings.append(f"Stock is unknown for {unknown_stock} competitor listing(s); those offers remain in the comparison.")
 
-    if current is None or recommended is None:
+    if current is None or current <= 0 or recommended is None:
         price_line = "No suggested amount because Product.price is unavailable."
     else:
         price_line = f"Product.price: {current:.2f} ₽ → suggested: {recommended:.2f} ₽ ({change_pct:+.2f}%)."

@@ -1,12 +1,4 @@
-"""Read-only pricing analysis that produces human-reviewed text suggestions only.
-
-This module deliberately has no database, filesystem, or marketplace integration.
-It cannot apply a recommendation or change any price.
-"""
-from __future__ import annotations
-
-from dataclasses import asdict, dataclass
-from typing import Any, Iterable
+"""Read-only pricing suggestions. Never writes to a database or marketplace."""
 
 MAX_CHANGE_PCT = 5.0
 TARGET_RANK = 4
@@ -14,175 +6,123 @@ LOW_STOCK_THRESHOLD = 10
 STRONG_WEEKLY_SALES = 7
 
 
-@dataclass(frozen=True)
-class PricingRecommendation:
-    product_id: str
-    current_price: float | None
-    recommended_price: float | None
-    change_pct: float | None
-    action: str
-    confidence: int
-    reason: str
-    blockers: tuple[str, ...]
-    competitor_rank: int | None
-    eligible_competitor_count: int
-    fourth_cheapest_price: float | None
-    sales_30d: float | None
-    sales_7d: float | None
-    stock: float | None
-    suggestion_text: str
-
-    def to_dict(self) -> dict[str, Any]:
-        result = asdict(self)
-        result["blockers"] = list(self.blockers)
-        return result
-
-
-def _number(value: Any, *, allow_zero: bool = True) -> float | None:
+def _number(value):
     try:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    if number < 0 or (not allow_zero and number == 0):
+    if number < 0:
         return None
     return number
 
 
-def _normalise_listing(row: dict[str, Any]) -> dict[str, Any] | None:
-    price = _number(row.get("ozon_card_price"), allow_zero=False)
-    if price is None:
-        return None
-    stock = _number(row.get("balance"))
-    # Missing stock is unknown (not zero); explicit zero means unavailable.
-    if stock == 0:
-        return None
-    seller = str(row.get("seller") or "").strip()
-    card_id = str(row.get("id") or "").strip()
-    return {"price": price, "seller": seller, "card_id": card_id}
-
-
-def _deduplicate_listings(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    result: list[dict[str, Any]] = []
-    seen_ids: set[tuple[str, str]] = set()
-    for raw in rows:
-        listing = _normalise_listing(dict(raw))
-        if listing is None:
-            continue
-        # Only deduplicate when a stable listing ID exists. Seller-only keys
-        # would incorrectly collapse distinct offers with missing IDs.
-        if listing["card_id"]:
-            key = (listing["seller"].casefold(), listing["card_id"])
-            if key in seen_ids:
-                continue
-            seen_ids.add(key)
-        result.append(listing)
-    return result
-
-
-def analyze_product(
-    *,
-    product_id: str,
-    current_price: Any,
-    own_stock: Any,
-    sales_30d: Any,
-    sales_7d: Any,
-    competitor_rows: Iterable[dict[str, Any]],
-) -> PricingRecommendation:
-    """Create a bounded suggestion using Product.price and Ozon card prices.
-
-    current_price is Product.price. competitor_rows contains observed
-    marketplace listings ranked by ozon_card_price. Include 20BAR listings
-    when present in the supplied rows; do not synthesize one here.
-    """
-    current = _number(current_price, allow_zero=False)
+def make_recommendation(*, current_price, own_ozon_card_price, own_stock,
+                        sales_7d, competitor_rows):
+    """Rank by Ozon Card prices; calculate the suggested adjustment from Product.price."""
+    current = _number(current_price)
+    own_card = _number(own_ozon_card_price)
     stock = _number(own_stock)
-    sold30 = _number(sales_30d)
     sold7 = _number(sales_7d)
 
-    listings = _deduplicate_listings(competitor_rows)
-    prices = sorted(item["price"] for item in listings)
+    valid = []
+    seen = set()
+    unknown_stock = 0
+    for raw in competitor_rows or []:
+        row = dict(raw)
+        price = _number(row.get("ozon_card_price"))
+        if price is None or price <= 0:
+            continue
+        balance = _number(row.get("balance"))
+        if balance == 0:
+            continue
+        if balance is None:
+            unknown_stock += 1
+        seller = str(row.get("seller") or "").strip()
+        if seller.casefold() == "20bar":
+            continue
+        card_id = str(row.get("id") or "").strip()
+        if card_id:
+            key = (seller.casefold(), card_id)
+            if key in seen:
+                continue
+            seen.add(key)
+        valid.append({"price": price, "seller": seller, "balance": balance})
 
-    rank = None
+    prices = sorted(row["price"] for row in valid)
+    rank = 1 + sum(price < own_card for price in prices) if own_card and own_card > 0 else None
     fourth = prices[TARGET_RANK - 1] if len(prices) >= TARGET_RANK else None
-    if current is not None:
-        rank = 1 + sum(price < current for price in prices)
 
-    blockers: list[str] = []
-    if current is None:
-        blockers.append("Current Product.price is missing or invalid.")
+    blockers = []
+    if current is None or current <= 0:
+        blockers.append("Product.price is missing or invalid.")
+    if own_card is None or own_card <= 0:
+        blockers.append("Our selected Ozon card has no valid ozon_card_price.")
     if stock is None:
-        blockers.append("Own stock quantity is missing.")
-    if sold30 is None or sold7 is None:
-        blockers.append("Sales history is incomplete.")
-    if not listings:
-        blockers.append("No valid in-stock listing prices are available.")
+        blockers.append("Product.quantity is missing.")
+    if sold7 is None:
+        blockers.append("Sales data for the last 7 complete days is unavailable.")
+    if len(prices) < TARGET_RANK:
+        blockers.append("Fewer than four valid in-stock competitor card prices are available.")
 
     action = "hold"
+    change_pct = 0.0 if current is not None else None
     recommended = current
-    change = 0.0 if current is not None else None
-    confidence = 45
-    reason = "Not enough verified evidence for a price suggestion."
+    reason = "Not enough verified evidence for a price suggestion; keep the current Product.price for now."
+    confidence = "low"
 
-    if not blockers and current is not None:
-        strong_sales = sold7 >= STRONG_WEEKLY_SALES
-        if stock < LOW_STOCK_THRESHOLD and strong_sales:
+    if not blockers:
+        if stock <= 0:
+            reason = "Our own stock is zero; a price increase or decrease is not suggested while the product is unavailable."
+            confidence = "medium"
+        elif stock < LOW_STOCK_THRESHOLD and sold7 >= STRONG_WEEKLY_SALES:
             action = "increase"
-            recommended = round(current * 1.05, 2)
-            reason = "Weekly sales are strong while own stock is below 10 units; consider an increase."
-            confidence = 68
-        elif rank is not None and rank <= TARGET_RANK and strong_sales:
-            action = "hold"
-            recommended = current
-            reason = "Our offer is already in the top four and weekly sales are strong; keep the price."
-            confidence = 78
-        elif fourth is not None and current > fourth:
+            change_pct = MAX_CHANGE_PCT
+            recommended = round(current * (1 + MAX_CHANGE_PCT / 100), 2)
+            reason = f"Sales were {sold7:g} units over the last 7 complete days while own stock is below {LOW_STOCK_THRESHOLD}; consider a small increase."
+            confidence = "medium"
+        elif rank is not None and rank <= TARGET_RANK and sold7 >= STRONG_WEEKLY_SALES:
+            reason = "Our Ozon Card offer is already in the top four and weekly sales are strong; keep the current price."
+            confidence = "high"
+        elif rank is not None and rank > TARGET_RANK and own_card > fourth:
             action = "decrease"
-            recommended = round(current * 0.95, 2)
-            reason = (
-                "Our current price is above the fourth-cheapest in-stock listing; "
-                "a decrease of 5% is suggested for review."
-            )
-            confidence = 70
+            change_pct = -MAX_CHANGE_PCT
+            recommended = round(current * (1 - MAX_CHANGE_PCT / 100), 2)
+            reason = "Our Ozon Card price is above the fourth-cheapest in-stock competitor offer; consider a 5% decrease."
+            confidence = "medium"
         else:
-            action = "hold"
-            recommended = current
-            reason = (
-                "The available market position and sales/stock context do not "
-                "provide a strong reason to change the price."
-            )
-            confidence = 62
-
-        change = round((recommended / current - 1) * 100, 4)
+            reason = "The current Ozon Card ranking and sales/stock context do not provide a strong reason to change Product.price."
+            confidence = "medium"
 
     if current is not None and recommended is not None:
-        actual_change = (recommended / current - 1) * 100
-        if abs(actual_change) > MAX_CHANGE_PCT + 1e-9:
-            raise ValueError("Recommendation exceeded the strict ±5% price-change limit.")
+        actual = (recommended / current - 1) * 100
+        if abs(actual) > MAX_CHANGE_PCT + 1e-9:
+            raise ValueError("Suggested price exceeded the strict ±5% limit.")
+        change_pct = round(actual, 4)
 
-    suggestion_text = (
-        f"{action.upper()}: {reason} "
-        + (f"Current Product.price: {current:.2f} ₽. " if current is not None else "")
-        + (
-            f"Suggested price: {recommended:.2f} ₽ ({change:+.2f}%)."
-            if recommended is not None and change is not None
-            else "No price amount can be suggested because required data is missing."
-        )
-    )
+    warnings = list(blockers)
+    if unknown_stock:
+        warnings.append(f"Stock is unknown for {unknown_stock} competitor listing(s); those offers remain in the comparison.")
 
-    return PricingRecommendation(
-        product_id=str(product_id),
-        current_price=current,
-        recommended_price=recommended,
-        change_pct=change,
-        action=action,
-        confidence=confidence,
-        reason=reason,
-        blockers=tuple(blockers),
-        competitor_rank=rank,
-        eligible_competitor_count=len(listings),
-        fourth_cheapest_price=fourth,
-        sales_30d=sold30,
-        sales_7d=sold7,
-        stock=stock,
-        suggestion_text=suggestion_text,
-    )
+    if current is None or recommended is None:
+        price_line = "No suggested amount because Product.price is unavailable."
+    else:
+        price_line = f"Product.price: {current:.2f} ₽ → suggested: {recommended:.2f} ₽ ({change_pct:+.2f}%)."
+    text = f"{action.upper()}: {reason} {price_line} This is a manual suggestion only; no price is changed automatically."
+
+    return {
+        "action": action,
+        "current_price": current,
+        "own_ozon_card_price": own_card,
+        "recommended_price": recommended,
+        "change_pct": change_pct,
+        "competitor_rank": rank,
+        "eligible_competitor_count": len(prices),
+        "fourth_cheapest_competitor_price": fourth,
+        "sales_7d": sold7,
+        "own_stock": stock,
+        "confidence": confidence,
+        "reason": reason,
+        "blockers": blockers,
+        "warnings": warnings,
+        "suggestion_text": text,
+    }

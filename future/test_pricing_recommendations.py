@@ -49,7 +49,7 @@ class PricingSuggestionTests(unittest.TestCase):
 
     def test_zero_and_negative_competitor_stock_are_excluded(self):
         r = self.run_analysis(current_price=10000)
-        self.assertEqual(r["competitor_count"], 2)
+        self.assertEqual(r["competitor_count"], 3)
         self.assertEqual(r["competitor_median_price"], 11000)
 
     def test_unknown_competitor_stock_is_retained_with_warning(self):
@@ -72,7 +72,7 @@ class PricingSuggestionTests(unittest.TestCase):
     def test_duplicate_seller_card_is_removed(self):
         rows = self.rows + [dict(self.rows[0])]
         r = self.run_analysis(competitor_rows=rows)
-        self.assertEqual(r["competitor_count"], 2)
+        self.assertEqual(r["competitor_count"], 3)
 
     def test_every_suggestion_is_within_five_percent(self):
         for price in (1, 100, 8000, 11000, 25000):

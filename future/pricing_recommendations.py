@@ -116,7 +116,7 @@ def make_recommendation(*, current_price, own_stock, competitor_rows):
         reason = "Our stock is zero; this product is excluded from price recommendations."
     elif median_price is None:
         reason = "No valid in-stock competitor final_price values were found; keep the current price."
-    elif difference_pct > TRIGGER_PCT:
+    elif difference_pct > TRIGGER_PCT + 1e-9:
         action = "decrease"
         recommended = round(current * (1.0 - MAX_CHANGE_PCT / 100.0), 2)
         confidence = "high"
@@ -124,7 +124,7 @@ def make_recommendation(*, current_price, own_stock, competitor_rows):
             f"Our final_price is {difference_pct:.2f}% above the competitor median "
             f"({median_price:.2f} ₽); consider decreasing by up to 5%."
         )
-    elif difference_pct < -TRIGGER_PCT:
+    elif difference_pct < -TRIGGER_PCT - 1e-9:
         action = "increase"
         recommended = round(current * (1.0 + MAX_CHANGE_PCT / 100.0), 2)
         confidence = "high"

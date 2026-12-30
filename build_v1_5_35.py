@@ -256,7 +256,7 @@ if nav_page == "pricing_suggestions":
     st.caption(tr("Сравнение: наша final_price и медиана final_price конкурентов из o_sellers_product. Порог — строго больше 1%; предложение — ±5% от нашей final_price. Товары с нулевым остатком пропускаются.",
                   "Comparison: our final_price versus the median competitor final_price from o_sellers_product. Trigger is strictly greater than 1%; suggested move is ±5% from our final_price. Zero-stock products are skipped."))
     st.info(tr("Все изменения выполняются вручную. Приложение не меняет цены, не записывает данные в базу и не отправляет обновления цен в Ozon.",
-               "All changes are manual. The app does not change prices, write to the database, or send price updates to Ozon."))
+               "All changes are manual. No price is changed automatically; the app does not write to the database or send price updates to Ozon."))
     st.stop()
 '''
 def patch_app(app: str, logic_source: str) -> str:

@@ -1,0 +1,102 @@
+name: Build 20BAR Ozon Monitor v1.5.35
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/final-price-competitor-median-recommendations
+      - main
+    paths:
+      - "build_v1_5_35.py"
+      - ".github/workflows/build_v1_5_35.yml"
+      - "future/pricing_recommendations.py"
+      - "future/test_pricing_recommendations.py"
+      - "future/PRICING_RECOMMENDATIONS.md"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "build_v1_5_35.py"
+      - ".github/workflows/build_v1_5_35.yml"
+      - "future/pricing_recommendations.py"
+      - "future/test_pricing_recommendations.py"
+      - "future/PRICING_RECOMMENDATIONS.md"
+
+permissions:
+  contents: write
+
+jobs:
+  build-update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile builder and pricing logic
+        run: |
+          python -m py_compile build_v1_5_35.py future/pricing_recommendations.py
+      - name: Run pricing suggestion tests
+        run: PYTHONPATH=future python -m unittest discover -s future -p "test_pricing_recommendations.py" -v
+      - name: Build v1.5.35 update package
+        run: python build_v1_5_35.py
+      - name: Validate update ZIP, updater inventory, version and checksum
+        run: |
+          python - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          archive = Path("20BAR_Ozon_Monitor_Update.zip")
+          manifest = json.loads(Path("latest.json").read_text(encoding="utf-8"))
+          assert manifest["version"] == "1.5.35"
+          assert manifest["sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+          with zipfile.ZipFile(archive) as zf:
+              assert zf.testzip() is None
+              assert set(zf.namelist()) == {
+                  "app.py", "update_utils.py", "requirements.txt",
+                  "Run_20BAR.bat", "Update_20BAR.ps1"
+              }
+              app = zf.read("app.py").decode("utf-8")
+              compile(app, "app.py", "exec")
+              assert 'APP_VERSION = "1.5.35"' in app
+              assert 'if nav_page == "pricing_suggestions":' in app
+              assert "def make_recommendation(" in app
+              assert "def load_mpstats_competitor_rows(" in app
+              assert "Competitor median final_price" in app
+              assert "current_price=own_final_price" in app
+              assert "own_stock=own_stock" in app
+              assert "zero-stock products are skipped" in app.lower() or "нулевым остатком пропускаются" in app.lower()
+              assert "final_price" in app
+              page = app.split('if nav_page == "pricing_suggestions":', 1)[1]
+              page = page.split("# Our Monitor keeps its three original tabs.", 1)[0]
+              for forbidden in ("UPDATE Product", "INSERT INTO Product", "DELETE FROM Product", "requests.post"):
+                  assert forbidden not in page
+              updater_module = zf.read("update_utils.py").decode("utf-8")
+              assert "_20bar_refresh" in updater_module
+              assert "no-cache, no-store, max-age=0" in updater_module
+              updater = zf.read("Update_20BAR.ps1").decode("utf-8")
+              assert "$files = @('app.py', 'update_utils.py', 'requirements.txt', 'Run_20BAR.bat', 'Update_20BAR.ps1')" in updater
+          print("Validated v1.5.35 final_price comparison, updater cache bypass, manual-only scope, ZIP inventory, CRC and SHA-256.")
+          PY
+      - name: Publish update ZIP and manifest to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 20BAR_Ozon_Monitor_Update.zip latest.json
+          if git diff --cached --quiet; then
+            echo "Release files are already current."
+          else
+            git commit -m "Publish 20BAR Ozon Monitor v1.5.35"
+            git push
+          fi
+      - name: Upload generated update package for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: 20BAR-Ozon-Monitor-v1.5.35
+          path: |
+            20BAR_Ozon_Monitor_Update.zip
+            latest.json
+          if-no-files-found: error
+          retention-days: 30

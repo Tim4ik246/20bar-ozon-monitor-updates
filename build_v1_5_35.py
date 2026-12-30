@@ -167,7 +167,7 @@ if nav_page == "pricing_suggestions":
             own_row = our_cards.iloc[0]
             own_final_price = _number(own_row.get("final_price_num"))
             own_card_id = str(own_row.get("_card_id") or "—")
-        competitor_rows = competitor_cards.rename(columns={"final_price_num": "final_price"}).to_dict("records")
+        competitor_rows = competitor_cards.drop(columns=["final_price"]).rename(columns={"final_price_num": "final_price"}).to_dict("records")
         recommendation = make_recommendation(current_price=own_final_price, own_stock=own_stock,
                                              competitor_rows=competitor_rows)
         action = recommendation["action"]

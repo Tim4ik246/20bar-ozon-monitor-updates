@@ -211,9 +211,13 @@ if nav_page == "pricing_suggestions":
         for error in all_errors[:30]:
             st.caption(error)
         st.stop()
-    result_frame = pd.DataFrame(all_results).sort_values(
-        ["_action_order", "_confidence_order", "_product_sort"],
-        ascending=[True, False, True], kind="stable").reset_index(drop=True)
+    result_frame = pd.DataFrame(all_results)
+    result_frame["_difference_order"] = pd.to_numeric(
+        result_frame["Difference vs median"].astype(str).str.replace("%", "", regex=False).str.replace("+", "", regex=False),
+        errors="coerce").abs().fillna(-1)
+    result_frame = result_frame.sort_values(
+        ["_action_order", "_difference_order", "_confidence_order", "_product_sort"],
+        ascending=[True, False, False, True], kind="stable").reset_index(drop=True)
     actionable_count = int(result_frame["Recommendation"].astype(str).str.contains("5%").sum())
     hold_count = len(result_frame) - actionable_count
     m1, m2, m3 = st.columns(3)
@@ -223,14 +227,41 @@ if nav_page == "pricing_suggestions":
     st.subheader(tr("Рекомендации", "Recommendations"))
     st.caption(tr(f"Обработано {int(st.session_state['pricing_suggestions_processed'])} из {len(product_rows)} товаров Product. Товары с нулевым остатком пропускаются.",
                   f"Processed {int(st.session_state['pricing_suggestions_processed'])} of {len(product_rows)} Product rows. Zero-stock products are skipped."))
-    display_columns = ["Product ID", "Product", "Recommendation", "Confidence", "Our final_price",
-        "Competitor median final_price", "Difference vs median", "Suggested final_price",
-        "Change", "Competitors compared", "Our stock", "Reason"]
-    st.dataframe(result_frame[display_columns], width="stretch", hide_index=True,
-        column_config={"Our final_price": st.column_config.NumberColumn(format="%.2f ₽"),
-            "Competitor median final_price": st.column_config.NumberColumn(format="%.2f ₽"),
-            "Suggested final_price": st.column_config.NumberColumn(format="%.2f ₽"),
-            "Our stock": st.column_config.NumberColumn(format="%.0f")})
+    st.caption(tr("Сначала самые крупные отклонения от рынка и предложения изменить цену. Внизу — товары, где лучше оставить цену без изменений.",
+                  "Largest gaps from the market and price-change suggestions come first. KEEP PRICE items are grouped at the bottom."))
+    for _, item in result_frame.iterrows():
+        action_key = "increase" if "РАССМОТРЕТЬ +5%" in str(item["Recommendation"]) or "CONSIDER +5%" in str(item["Recommendation"]) else (
+            "decrease" if "РАССМОТРЕТЬ −5%" in str(item["Recommendation"]) or "CONSIDER −5%" in str(item["Recommendation"]) else "hold")
+        with st.container(border=True):
+            left, status, current, market, suggested = st.columns([3.0, 1.45, 1.5, 1.5, 1.55], vertical_alignment="center")
+            with left:
+                st.markdown(f"**{item['Product']}**")
+                st.caption(f"ID: {item['Product ID']} · " + tr(f"Остаток: {item['Our stock']}", f"Stock: {item['Our stock']}"))
+            with status:
+                if action_key == "increase":
+                    st.success(tr("ПОВЫСИТЬ", "INCREASE"))
+                elif action_key == "decrease":
+                    st.warning(tr("СНИЗИТЬ", "DECREASE"))
+                else:
+                    st.info(tr("ОСТАВИТЬ", "KEEP PRICE"))
+                st.caption(str(item["Difference vs median"]))
+            with current:
+                st.caption(tr("НАША ЦЕНА", "OUR PRICE"))
+                value = item["Our final_price"]
+                st.markdown("**" + ("—" if pd.isna(value) else f"{value:,.2f} ₽") + "**")
+            with market:
+                st.caption(tr("МЕДИАНА КОНКУРЕНТОВ", "COMPETITOR MEDIAN"))
+                value = item["Competitor median final_price"]
+                st.markdown("**" + ("—" if pd.isna(value) else f"{value:,.2f} ₽") + "**")
+            with suggested:
+                st.caption(tr("ПРЕДЛОЖЕНИЕ", "SUGGESTED PRICE"))
+                value = item["Suggested final_price"]
+                st.markdown("**" + ("—" if pd.isna(value) else f"{value:,.2f} ₽") + "**")
+                if action_key != "hold":
+                    st.caption(str(item["Change"]))
+            st.caption(str(item["Reason"]))
+            st.caption(tr(f"Конкурентов: {item['Competitors compared']} · Уверенность: {item['Confidence']}",
+                          f"Competitors: {item['Competitors compared']} · Confidence: {item['Confidence']}"))
     processed_count = int(st.session_state["pricing_suggestions_processed"])
     if processed_count < len(product_rows):
         st.button(tr(f"Загрузить ещё 15 товаров ({processed_count}/{len(product_rows)})", f"Load 15 more products ({processed_count}/{len(product_rows)})"),

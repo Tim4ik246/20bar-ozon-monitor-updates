@@ -1,63 +1,22 @@
-# 20BAR pricing suggestions — app integration
+# 20BAR pricing suggestions — final_price comparison
 
-## Scope and safety
+## Scope
+Read-only recommendations for manual review only. No database writes, Ozon API price updates, promotions, or automatic price changes. Tax is out of scope.
 
-This feature is a read-only, text-only decision-support page in the 20BAR dashboard.
+## Comparison and rules
+- Our price is the `final_price` of the 20BAR row in `o_sellers_product`.
+- Competitor prices are `final_price` values from other sellers in the same product's `o_sellers_product` rows.
+- The benchmark is the median of valid, in-stock competitor final_price values.
+- Exclude competitor listings with explicit zero or negative balance. Keep unknown competitor stock with a warning.
+- Exclude our product entirely when Product.quantity is zero or negative.
+- If our final_price is more than 1% above the competitor median, suggest a decrease of 5%.
+- If our final_price is more than 1% below the competitor median, suggest an increase of 5%.
+- A difference from -1% through +1%, inclusive, results in HOLD.
+- Every suggested amount is calculated from our current final_price and capped at exactly ±5%.
+- No sales, confidence, card-rank, or four-competitor gates are used. If price or competitor data is missing, HOLD with a reason.
 
-- It only prepares suggestions for a human to review and send to the customer.
-- It never changes Product.price, o_price_coef, Ozon prices, promotions, or any other business value.
-- It performs no database writes and no marketplace API calls.
-- Tax is out of scope.
-- Every proposed change is based on Product.price and is strictly limited to ±5%.
-- There is no profitability-floor calculation or minimum-price blocker.
-
-## Correct price-field separation
-
-- Product.price is the current 20BAR base price and the only basis for calculating the suggested ruble amount.
-- o_sellers_product.ozon_card_price is used to rank our selected Ozon card against competitor cards.
-- The selected 20BAR listing is identified by seller = 20BAR.
-- Other 20BAR cards are not treated as competitors.
-- final_price is reference-only and never used for ranking or suggestion math.
-
-## Data used
-
-- Product.internal_id, name, price, quantity.
-- Sale rows for the last 7 complete calendar days, using Sale.quantity.
-- Existing MPStats rows in o_sellers_product for the selected Product code.
-- Competitor balance is only an availability filter: explicit zero stock is excluded; unknown stock is retained with a warning.
-- Duplicate seller + card ID rows are removed. Distinct rows without stable IDs are retained.
-- No new database tables or schema changes are required.
-
-## Decision rules
-
-- If required data is missing, keep Product.price and explain the missing evidence.
-- If our stock is zero, do not suggest an increase or decrease.
-- If weekly sales are at least 7 units and own stock is below 10, suggest +5%.
-- If weekly sales are at least 7 units and our selected Ozon Card rank is in the top four, suggest hold.
-- If our selected Ozon Card price is ranked below the top four (at least four valid competitor offers are cheaper), suggest -5%.
-- Otherwise suggest hold.
-- These stock/sales thresholds are conservative initial heuristics and are shown in the UI so they can be reviewed. They are not a prediction of sales outcomes.
+## Data loading
+The product mapping uses Product.internal_id matched against the product/internal_id column in o_sellers_product. The 20BAR listing is identified by seller = 20BAR. Competitor rows are other sellers. The app reads Product.quantity for our stock and final_price for both sides of the comparison.
 
 ## All-products dashboard
-
-The dashboard analyses products progressively: the first 50 are processed when the page opens, followed by batches of 15 when the user requests more.
-
-- Every Product row remains visible. If MPStats rows or a 20BAR listing are missing, the product appears as a low-confidence hold with a data warning instead of disappearing from the report.
-- If a product has multiple 20BAR cards, the card with the lowest valid ozon_card_price is selected deterministically for the comparison.
-- The currently loaded rows are sorted by confidence (high, medium, low), then price-change suggestions before hold recommendations, then product name. The exact global ranking is only guaranteed after all batches are loaded.
-- The table includes current and suggested Product.price, change percentage, Ozon Card rank, seven-day sales, own stock, selected 20BAR card ID and an explanation.
-- A product detail selector provides copyable text for manual customer communication.
-
-## Output
-
-For every product, show Product.price, the selected 20BAR ozon_card_price, competitor rank, sales over the last 7 complete days, own stock, suggested price, percentage change, explanation, confidence and data warnings.
-
-The feature is available in the dashboard under Pricing Suggestions. It initially analyses 50 products and then 15 more per user-triggered batch. Streamlit does not expose a reliable native callback for detecting scroll-to-bottom, so the interface uses a Load 15 more button instead of automatic scroll detection. Completed batches are retained in the session to avoid re-querying previously processed products. The final global ranking is accurate once every product has been loaded.
-
-
-## Data-loading corrections (v1.5.33)
-
-- Read competitor rows directly from o_sellers_product, matching the exact 20BAR internal product code against its product (or recognized equivalent) column. The query selects the actual id, seller, ozon_card_price and balance fields.
-- Product stock is parsed as a quantity, so zero is a valid value and is not reported as missing.
-- If the Sale query succeeds and has the expected columns but a product has no rows in the seven complete days, its sales are treated as zero. A failed or structurally unavailable sales dataset remains unavailable.
-- Fewer than four valid competitor prices prevent a competitor-based decrease, but do not suppress a stock-and-sales-based increase when the other required evidence is present.
+Products with zero stock are skipped. Other products are progressively analysed (first 50, then 15 per user-triggered batch), sorted with actionable suggestions first and by confidence. Every recommendation displays our final_price, competitor median, percentage difference, suggested final_price, stock, and reason.

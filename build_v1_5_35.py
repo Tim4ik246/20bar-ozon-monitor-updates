@@ -367,7 +367,7 @@ def patch_app(app: str, logic_source: str) -> str:
         "load_mpstats_competitor_rows",
         "ozon_card_price",
         "Product.price",
-        "no price is changed automatically",
+        "No price is changed automatically",
         "button[kind=\"primary\"] *",
     )
     for token in required:

@@ -1,8 +1,8 @@
 {
-  "version": "1.5.30",
+  "version": "1.5.36",
   "download_url": "https://raw.githubusercontent.com/Tim4ik246/20bar-ozon-monitor-updates/main/20BAR_Ozon_Monitor_Update.zip",
-  "sha256": "6d61daaa2b9b02aee11d1324321535f8d19508677a4eed74309cd1cd4be8ac00",
-  "release_notes": "v1.5.30: Adds a bilingual, read-only Pricing Suggestions page. It ranks the selected 20BAR Ozon listing against MPStats competitors using ozon_card_price, then calculates any suggested ±5% adjustment from Product.price. Uses Sale.quantity and Product.quantity for context. No database writes or automatic price changes.",
-  "release_notes_ru": "v1.5.30: Добавлена двуязычная страница рекомендаций по ценам в режиме только чтения. Позиция выбранной карточки 20BAR сравнивается с конкурентами по ozon_card_price MPStats, а предлагаемое изменение в пределах ±5% рассчитывается от Product.price. Для контекста используются Sale.quantity и Product.quantity. Записи в БД и автоматического изменения цен нет.",
-  "release_notes_en": "v1.5.30: Adds a bilingual, read-only Pricing Suggestions page. It ranks the selected 20BAR Ozon listing against MPStats competitors using ozon_card_price, then calculates any suggested ±5% adjustment from Product.price. Uses Sale.quantity and Product.quantity for context. No database writes or automatic price changes."
+  "sha256": "3cc7fdd9a14da33553dfdd1a0d92b9a6bd40a7779e4c443a84a027943bf8bf8f",
+  "release_notes": "New pricing suggestions: only products worth changing, Ozon links, a ready message for Alexey and a history tab.",
+  "release_notes_ru": "Новые рекомендации по ценам: только товары, где стоит изменить цену, проверка по ссылкам Ozon, текст для Алексея и история.",
+  "release_notes_en": "New pricing suggestions: only products worth changing, Ozon links, a ready message for Alexey and a history tab."
 }
